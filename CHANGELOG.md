@@ -79,6 +79,33 @@ screen format or tool behavior; such changes are listed under **Changed**.
 - `find_text` in a long table or list returns the row it found. It could return the first
   30 rows of the table instead, without the hit.
 
+## [0.7.2] - 2026-11-16
+
+Reliability fixes found while re-running the benchmarks: a helper crash, and three ways
+the built-in agent went wrong (stopping early, pressing the wrong element, looping).
+
+### Fixed
+
+- The helper no longer crashes when an element reports a frame with NaN or infinite
+  numbers (seen in System Settings during a page change).
+- The built-in agent no longer accepts `done` after the first of two steps when the
+  goal names the second without quotes (for example a folder called `inner-x1`).
+- A planner that copies the wrong ref no longer presses the wrong element: `press` and
+  `open` steps now name the element's label, and the built-in agent checks it against
+  the ref. With one element of that label, that element is used; otherwise the step is
+  refused and the planner looks again.
+- A planner that keeps sending an action that does nothing is told so more bluntly, and
+  the task stops after four such turns instead of running to the step limit.
+- In an open or save panel the planner goes to a folder by its path (`cmd+shift+g`)
+  instead of clicking through the sidebar: 2 planner calls, where it took 10 to 15.
+
+### Changed
+
+- `docs/benchmarks.md` keeps only the comparison with agent-desktop, now a chart that
+  the README also shows, and how to run the benchmarks.
+- The benchmark closes the Safari tabs it opens, waits for a page that is still
+  loading before it checks the outcome, and cleans up on an English system too.
+
 ## [0.7.1] - 2026-11-16
 
 A fix for `open`, a Homebrew formula, and the comparison with agent-desktop run again:
@@ -258,7 +285,8 @@ planner calls each, against 20/22 at 9.8 s and 4 calls for 0.5.0. See
 First release: an accessibility-first computer-use agent for macOS, with a Swift helper,
 a TypeScript core, a CLI and an MCP server.
 
-[Unreleased]: https://github.com/kadaliao/axline/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/kadaliao/axline/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/kadaliao/axline/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kadaliao/axline/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kadaliao/axline/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/kadaliao/axline/compare/v0.5.0...v0.6.0

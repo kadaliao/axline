@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Action, Element, Observation } from "./driver.ts";
-import { confirmed, has, proofOf, runTask, timing, unseenClaim, type Decide, type Driver } from "./agent.ts";
+import { confirmed, has, proofOf, runTask, skippedPart, timing, unseenClaim, type Decide, type Driver } from "./agent.ts";
 import { decide } from "./policy.ts";
 import { settle, waits } from "./screen.ts";
 import type { Step } from "./policy.ts";
@@ -396,6 +396,23 @@ describe("desktop findings", () => {
     expect(p.calls[1].history.at(-1)).toContain('also asks for "实用工具"');
   });
 
+  test("a name the goal gives without quotes counts as a stage too (finder-open-list)", async () => {
+    const finder = () => new Fake("Finder", "ocu93mr3-list", [el("e5", "Row", "alpha"), el("e6", "Row", "beta")], (a, f) => {
+      if (a.action === "press") { f.window = "alpha"; f.els = [el("e30", "Row", "inner-ocu93mr3")]; }
+    });
+    const p = planner([press("e5"), { action: "done", summary: "Opened the alpha folder inside ocu93mr3-list", expect: "alpha" }], [press("e30")], [{ action: "done", summary: "now in inner-ocu93mr3" }]);
+    const r = await runTask("访达窗口里显示着 ocu93mr3-list 文件夹的内容，进入其中的 alpha 文件夹，再进入里面的 inner-ocu93mr3 文件夹", { driver: finder(), decide: p.decide, noCache: true });
+    expect(r.turns).toBe(3);
+    expect(p.calls[1].history.at(-1)).toContain('also asks for "inner-ocu93mr3"');
+  });
+
+  test("plain words, numbers and domains in a goal are not stages", () => {
+    expect(skippedPart("用 Safari 打开 example.com", "Opened the page", "Example Domain")).toBeUndefined();
+    expect(skippedPart("用计算器算 1234 加 5678", "结果是 6912", "6912")).toBeUndefined();
+    expect(skippedPart("在文本编辑里输入 ocu8kafm bold", "typed it", "ocu8kafm bold")).toBeUndefined();
+    expect(skippedPart("在文本编辑里输入 ocu8kafm bold", "typed some text", undefined)).toBe("ocu8kafm");
+  });
+
   test("a settings pane whose title switches after its row lights up is still confirmed in one turn (settings-wallpaper)", async () => {
     const f = new Fake("系统设置", "Wi-Fi", [el("e17", "Row", "墙纸"), el("e18", "Row", "通用")], (a, f) => {
       if (a.action !== "press") return;
@@ -404,6 +421,27 @@ describe("desktop findings", () => {
     });
     const p = planner([press("e17"), { action: "done", summary: "已打开墙纸页面", expect: "墙纸" }]);
     expect(await runTask("打开系统设置里的墙纸页面", { driver: f, decide: p.decide, noCache: true })).toMatchObject({ ok: true, turns: 1 });
+  });
+});
+
+describe("press names its element", () => {
+  const calc = () => { const pressed: string[] = []; return { pressed, d: new Fake("计算器", "计算器", [el("e11", "Button", "4"), el("e12", "Button", "5"), el("e13", "Button", "加"), el("e14", "Row", "alpha | 今天 | --"), el("e15", "Button", "好"), el("e16", "Button", "好")], (a) => { if (a.action === "press") pressed.push(a.ref!); }) }; };
+  const pressL = (ref: string, label: string) => ({ action: "press", ref, label }) as unknown as Step;
+  test("a miscopied ref is replaced by the one element with that label", async () => {
+    const c = calc(), p = planner([pressL("e11", "5"), pressL("e13", "加")], [{ action: "done", summary: "ok" }]);
+    await runTask("按 5 再按加", { driver: c.d, decide: p.decide, noCache: true });
+    expect(c.pressed).toEqual(["e12", "e13"]);
+  });
+  test("a label that is part of the element's label passes (a row with columns)", async () => {
+    const c = calc(), p = planner([pressL("e14", "alpha")], [{ action: "done", summary: "ok" }]);
+    await runTask("选中 alpha", { driver: c.d, decide: p.decide, noCache: true });
+    expect(c.pressed).toEqual(["e14"]);
+  });
+  test("with several candidates the step is refused and the planner is told", async () => {
+    const c = calc(), p = planner([pressL("e11", "好")], [{ action: "done", summary: "ok" }]);
+    await runTask("按好", { driver: c.d, decide: p.decide, noCache: true });
+    expect(c.pressed).toEqual([]);
+    expect(p.calls[1].history.at(-1)).toContain('e11 is Button "4", not "好"');
   });
 });
 
@@ -477,6 +515,19 @@ describe("apps that hand out new refs on every read", () => {
     await runTask("x", { driver: f, decide: p.decide, noCache: true });
     expect(f.log.filter((x) => x.startsWith("press")).length).toBe(1);
     expect(p.calls[2].history.at(-1)).toContain("skipped: it had no visible effect");
+  });
+});
+
+describe("a planner stuck on an action that does nothing", () => {
+  test("is told more bluntly, then stopped after four skipped turns", async () => {
+    const f = new Fake("App", "w", [el("e5", "Button", "Dead")]);
+    const again = () => [{ action: "key", key: "cmd+shift+d" } as Step];
+    const p = planner(again, again, again, again, again, again, again);
+    const r = await runTask("x", { driver: f, decide: p.decide, noCache: true });
+    expect(r.ok).toBe(false);
+    expect(r.summary).toContain("stuck");
+    expect(r.turns).toBe(5);  // one real try, four skipped
+    expect(p.calls[3].history.at(-1)).toContain("skipped again (2 times in a row)");
   });
 });
 

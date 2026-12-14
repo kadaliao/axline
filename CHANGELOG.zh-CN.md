@@ -44,6 +44,23 @@ axline（0.7.1 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 - 在访达以外的分栏浏览器（`NSBrowser`）里对条目用 `press`，现在通过辅助功能选中它，不用点击。
 - 在长表格或长列表里用 `find_text`，返回的是找到的那一行。以前可能返回表格的前 30 行，里面没有要找的那行。
 
+## [0.7.2] - 2026-11-16
+
+重跑基准测试时发现的可靠性修复：helper 的一个崩溃，以及内置 agent 的三种出错方式（提前结束、按错元素、原地打转）。
+
+### 修复
+
+- 元素报出的坐标是 NaN 或无穷大时，helper 不再崩溃（在系统设置切换页面时遇到过）。
+- 目标里第二步的名字没加引号时（比如一个叫 `inner-x1` 的文件夹），内置 agent 不会再在做完第一步后就接受 `done`。
+- 规划模型抄错 ref 时不会再按到别的元素：`press` 和 `open` 步骤现在要写出元素的标签，内置 agent 会拿它和 ref 对照。屏幕上只有一个元素是这个标签，就按那个；否则拒绝这一步，让规划模型重新看。
+- 规划模型反复发送一个没有效果的操作时，提示会更直接；连续四轮还这样，任务就停下，不再一直跑到步数上限。
+- 在“打开”或“保存”面板里，规划模型会用路径直达文件夹（`cmd+shift+g`），不再一层层点侧边栏：原来要 10 到 15 次规划模型调用，现在 2 次。
+
+### 变更
+
+- `docs/benchmarks.md` 只保留和 agent-desktop 的对比（改成了一张图，README 里也放了）以及基准测试的运行方法。
+- 基准测试会关掉自己打开的 Safari 标签页，检查结果前会等还在加载的页面，在英文系统上也能正常清理。
+
 ## [0.7.1] - 2026-11-16
 
 修了 `open` 的一个问题，加了 Homebrew formula，并重跑了和 agent-desktop 的对比：同一个模型跑同样的四个任务，ocu 用了 84 秒、29 次工具调用、27 万输入 token，agent-desktop 用了 173 秒、73 次调用、214.5 万 token。详见[基准测试](docs/benchmarks.zh-CN.md#和-agent-desktop-对比)。
@@ -184,7 +201,8 @@ axline（0.7.1 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 第一个版本：以辅助功能为主的 macOS computer-use agent，包含 Swift helper、TypeScript core、命令行和 MCP 服务。
 
-[未发布]: https://github.com/kadaliao/axline/compare/v0.7.1...HEAD
+[未发布]: https://github.com/kadaliao/axline/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/kadaliao/axline/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kadaliao/axline/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kadaliao/axline/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/kadaliao/axline/compare/v0.5.0...v0.6.0
