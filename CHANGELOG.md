@@ -26,6 +26,8 @@ screen format or tool behavior; such changes are listed under **Changed**.
   action took focus or moved the pointer. What the helper can't do yet is marked as an
   expected failure, with the plan that fixes it. See
   [contributing](CONTRIBUTING.md#end-to-end-tests).
+- opencode setup in `docs/mcp.md`: `opencode mcp add`, and the config by hand for
+  opencode 2.x (`mcp.servers`) and 1.x.
 
 ### Changed
 

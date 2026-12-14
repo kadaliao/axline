@@ -13,7 +13,7 @@
 
 ## 权限
 
-**"Accessibility: not granted"（没有辅助功能权限）。** 在 系统设置 > 隐私与安全性 > 辅助功能 里，给启动 ocu 的那个应用打勾，然后退出并重新打开它。命令行下是你的终端。MCP 下是宿主应用：Claude Desktop、Cursor、DeepSeek Harness，或者运行 Claude Code、Codex 的终端。
+**"Accessibility: not granted"（没有辅助功能权限）。** 在 系统设置 > 隐私与安全性 > 辅助功能 里，给启动 ocu 的那个应用打勾，然后退出并重新打开它。命令行下是你的终端。MCP 下是宿主应用：Claude Desktop、Cursor、DeepSeek Harness，或者运行 Claude Code、Codex、opencode 的终端。
 
 **权限给了，但读不了某个应用。** `doctor` 会打印出错误。常见原因是屏幕锁着，或者应用还在启动。
 

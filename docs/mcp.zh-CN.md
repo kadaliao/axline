@@ -2,8 +2,8 @@
 
 [English](mcp.md) · **简体中文**
 
-`ocu mcp` 通过 stdio 运行一个 MCP 服务。调用它的 agent（Claude Code、Codex、Cursor、Claude Desktop、
-DeepSeek Harness……）负责思考；ocu 给它一个快速、准确的 Mac 应用视图，以及操作应用的手段。
+`ocu mcp` 通过 stdio 运行一个 MCP 服务。调用它的 agent（Claude Code、Codex、opencode、Cursor、
+Claude Desktop、DeepSeek Harness……）负责思考；ocu 给它一个快速、准确的 Mac 应用视图，以及操作应用的手段。
 核心工具不需要模型 key。
 
 - [接入你的 agent](#接入你的-agent)
@@ -31,6 +31,31 @@ claude mcp add ocu -- ~/.local/share/ocu/ocu mcp
 command = "/Users/you/.local/share/ocu/ocu"
 args = ["mcp"]
 ```
+
+**opencode** 2.x
+
+```sh
+opencode mcp add ocu --global -- ~/.local/share/ocu/ocu mcp
+opencode mcp list
+```
+
+这会把服务加到全局配置 `~/.config/opencode/opencode.json`（如果你用的是 `opencode.jsonc`，就加到那个文件），并打印出文件路径。去掉 `--global` 就只加到当前项目。手动配置的话，写在同一个文件里：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ocu": {
+        "type": "local",
+        "command": ["/Users/you/.local/share/ocu/ocu", "mcp"]
+      }
+    }
+  }
+}
+```
+
+命令和参数写在同一个数组里，设置放在 `"environment"` 里，不是 `"env"`。opencode 1.x 没有 `servers` 这一层：把 `"ocu": {…}` 直接放在 `"mcp"` 下面，2.x 也认这种写法。ocu 还没在 opencode 默认开启的 Code Mode 下测过；如果工具表现不对，给这个服务加上 `"codemode": false`。详见 opencode 的 [MCP servers](https://opencode.ai/docs/mcp-servers/) 文档。
 
 **Cursor、Claude Desktop 以及其他 JSON 配置**（`~/.cursor/mcp.json`、
 `~/Library/Application Support/Claude/claude_desktop_config.json`……）
@@ -65,8 +90,8 @@ args = ["mcp"]
 
 macOS 检查的是启动这个服务的应用，而不是 ocu 本身：
 
-- **命令行 agent**（Claude Code、Codex）：给你的终端应用开辅助功能权限。
-- **GUI 应用**（Claude Desktop、Cursor、DeepSeek Harness）：给这个应用开辅助功能权限，然后退出并重新打开它。
+- **命令行 agent**（Claude Code、Codex、opencode）：给你的终端应用开辅助功能权限。
+- **GUI 应用**（Claude Desktop、Cursor、DeepSeek Harness、opencode 桌面版）：给这个应用开辅助功能权限，然后退出并重新打开它。
 
 辅助功能在 系统设置 > 隐私与安全性 > 辅助功能。`screenshot`、`click_visual` 和 `read_visual`
 还需要屏幕录制权限，在同一个地方。在同一个应用里运行 `ocu doctor`，它会告诉你缺什么。

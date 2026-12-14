@@ -49,11 +49,21 @@ It has no way to:
      press that item.
    - Without a path, the reply lists the open menu's items.
    - While a context menu is open, `observe` lists its items first.
+   - When neither the element nor its neighbours take `AXShowMenu`, plan 15's
+     `click_at{x, y, button: "right"}` is the fallback; this plan only lists the menu that
+     opens. Opening a context menu puts a menu over the user's screen, so plan 06 refuses
+     it in background mode, as Orca does.
+   - Orca's `perform-secondary-action` runs any of an element's own accessibility
+     actions, `AXShowMenu` included. Plan 15 adds that as `press{ref, ax}`; use it here
+     rather than a second way to send `AXShowMenu`.
 3. **Menu bar extras.** `observe{app:"menu bar"}` lists the extras with refs. `press`
    opens one, and its menu is then listed. This needs no focus.
 4. **Windows.** `observe{app, window}` takes a title or the `window_id` shown in the head
    line, and later calls stay on that window. The "other windows" line shows each
-   window's id, so callers can pick one.
+   window's id, so callers can pick one. Orca works the same way (`list-windows`, then
+   `--window-id`, falling back to `--window-index` when a window has no id, and the same
+   selector on every later call), which its guide asks agents to keep until the target
+   window changes.
 5. **Docs** in both languages (concepts, MCP), MCP server instructions, and the planner
    prompt.
 
