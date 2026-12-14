@@ -6,6 +6,10 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 ## [未发布]
 
+### 新增
+
+- `wait` 操作，可以单独用，也可以放进批量：`wait{text}` 等一段文字出现，加 `gone: true` 等它消失，`wait{ref, state}` 等一个元素变成可用、勾选或选中。它只做静默读取，应用或窗口还没出现时会继续读，超过 `timeout` 秒（默认 30，最多 120）就放弃并返回 `met: false`。见[等待某个条件](docs/concepts.zh-CN.md#等待某个条件)。
+
 ## [0.7.1] - 2026-11-16
 
 修了 `open` 的一个问题，加了 Homebrew formula，并重跑了和 agent-desktop 的对比：同一个模型跑同样的四个任务，ocu 用了 84 秒、29 次工具调用、27 万输入 token，agent-desktop 用了 173 秒、73 次调用、214.5 万 token。详见[基准测试](docs/benchmarks.zh-CN.md#和-agent-desktop-对比)。

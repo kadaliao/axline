@@ -1,7 +1,7 @@
 // Act replies (what changed) and settling, without a helper.
 import { beforeEach, describe as group, expect, test } from "bun:test";
 import type { Element, Observation } from "./driver.ts";
-import { describe, FULL_AFTER, gapAfter, runSteps, settle, shape, waits } from "./screen.ts";
+import { actReply, describe, FULL_AFTER, gapAfter, NOT_MET, runSteps, runWait, settle, shape, waitFor, waits } from "./screen.ts";
 
 const el = (ref: string, role: string, label: string, more: Partial<Element> = {}): Element => ({ ref, role, label, ...more });
 const scr = (els: Element[], window = "计算器", window_id = 7, app = "计算器"): Observation => ({ app, window, window_id, elements: els });
@@ -193,5 +193,151 @@ group("MCP batches (act then:[...])", () => {
     const r = await runSteps([{ action: "press", ref: "e1" }, { action: "press", ref: "e2" }, { action: "press", ref: "e3" }], k.run, k.wait);
     expect(r.results.length).toBe(2);
     expect(k.log).not.toContain("run press e3");
+  });
+});
+
+group("wait", () => {
+  beforeEach(() => { Object.assign(waits, { waitPoll: 10, waitPollMax: 30, waitDefault: 300, waitMax: 1000 }); });
+  /** An app whose screen follows a script: the last entry whose time has come. Counts reads. */
+  function timeline(...script: [at: number, o: Observation][]) {
+    const t0 = performance.now(), log = { reads: 0 };
+    const read = async () => { log.reads++; const t = performance.now() - t0; return structuredClone(script.filter(([at]) => t >= at).at(-1)![1]); };
+    return { read, log, t0 };
+  }
+  const menus = ["文件", "编辑", "显示", "前往", "工具", "窗口", "帮助", "书签", "标记", "共享"].map((m, i) => el(`e${150 + i}`, "MenuBarItem", m));
+  const exporting = scr([el("e101", "Text", "正在导出…"), el("e102", "Button", "取消"), ...menus], "报告", 3, "预览");
+  const exported = scr([el("e103", "Text", "Export complete"), el("e104", "Button", "完成"), ...menus], "报告", 3, "预览");
+
+  test("text that appears: returns as soon as it is up", async () => {
+    const a = timeline([0, exporting], [80, exported]);
+    const w = await waitFor(a.read, { text: "export complete" });
+    expect(w.met).toBe(true);
+    expect(w.waited_ms).toBeGreaterThanOrEqual(80);
+    expect(w.waited_ms).toBeLessThan(200);
+    expect(w.obs.elements[0].label).toBe("Export complete");
+    // Whole tokens, as in the finish check: "complete" is not in "completed"; a button's label counts here.
+    expect((await waitFor(timeline([0, scr([el("e1", "Text", "Export completed")])]).read, { text: "export complete", timeout: 0.05 })).met).toBe(false);
+    expect((await waitFor(timeline([0, exported]).read, { text: "完成" })).met).toBe(true);
+    expect((await waitFor(timeline([0, exported]).read, { text: "报告" })).met).toBe(true);  // the window title
+  });
+
+  test("gone: text that disappears", async () => {
+    const a = timeline([0, exporting], [60, exported]);
+    const w = await waitFor(a.read, { text: "正在导出", gone: true });
+    expect(w.met).toBe(true);
+    expect(w.waited_ms).toBeGreaterThanOrEqual(60);
+    expect(w.obs.elements[0].label).toBe("Export complete");
+  });
+
+  test("an element's state: enabled, checked, selected, and gone for the opposite", async () => {
+    const off = scr([el("e110", "CheckBox", "我同意", {}), el("e111", "Button", "继续", { state: ["disabled"] })]);
+    const on = scr([el("e110", "CheckBox", "我同意", { state: ["checked"] }), el("e111", "Button", "继续")]);
+    expect((await waitFor(timeline([0, off], [50, on]).read, { ref: "e111", state: "enabled" })).waited_ms).toBeGreaterThanOrEqual(50);
+    expect((await waitFor(timeline([0, off], [50, on]).read, { ref: "e110", state: "checked" })).met).toBe(true);
+    expect((await waitFor(timeline([0, on], [50, off]).read, { ref: "e110", state: "checked", gone: true })).waited_ms).toBeGreaterThanOrEqual(50);
+    expect((await waitFor(timeline([0, on]).read, { ref: "e110", state: "selected", timeout: 0.05 })).met).toBe(false);
+    // ref alone: the element is listed; with gone, until it isn't.
+    expect((await waitFor(timeline([0, on], [40, scr([el("e110", "CheckBox", "我同意")])]).read, { ref: "e111", gone: true })).met).toBe(true);
+  });
+
+  test("timeout: not met, after about the timeout, which defaults to waitDefault and stops at waitMax", async () => {
+    const t0 = performance.now();
+    const w = await waitFor(timeline([0, exporting]).read, { text: "Export complete", timeout: 0.1 });
+    expect(w.met).toBe(false);
+    expect(w.waited_ms).toBeGreaterThanOrEqual(90);
+    expect(performance.now() - t0).toBeLessThan(200);
+    expect(w.obs.elements[0].label).toBe("正在导出…");  // the last read, to reply with
+    const d = await waitFor(timeline([0, exporting]).read, { text: "x1" });
+    expect(d.waited_ms).toBeGreaterThanOrEqual(290);
+    expect(d.waited_ms).toBeLessThan(450);
+    Object.assign(waits, { waitMax: 100 });
+    expect((await waitFor(timeline([0, exporting]).read, { text: "x1", timeout: 120 })).waited_ms).toBeLessThan(200);
+    expect((await waitFor(timeline([0, exporting]).read, { text: "x1", timeout: "soon" })).waited_ms).toBeGreaterThanOrEqual(290);  // nonsense: the default
+  });
+
+  test("polls back off from waitPoll to waitPollMax", async () => {
+    Object.assign(waits, { waitPoll: 10, waitPollMax: 40 });
+    const a = timeline([0, exporting]);
+    await waitFor(a.read, { text: "x1", timeout: 0.3 });
+    // 10, 15, 22.5, 33.75 ms, then 40 ms apart: about 10 reads in 300 ms, not the 30 a fixed 10 ms poll would make.
+    expect(a.log.reads).toBeLessThan(14);
+    expect(a.log.reads).toBeGreaterThan(5);
+  });
+
+  test("the app or window missing at first: keeps reading until it is up", async () => {
+    const notRunning: Observation = { app: "", window: "", elements: [], error: "app not running: 预览" };
+    const noWindow = scr([el("e1", "MenuBarItem", "文件")], "(no open window: open one with key cmd+n or a menu)", undefined, "预览");
+    const a = timeline([0, notRunning], [50, noWindow], [100, exported]);
+    const w = await waitFor(a.read, { text: "Export complete" });
+    expect(w.met).toBe(true);
+    expect(w.waited_ms).toBeGreaterThanOrEqual(100);
+    // A ref on the window that isn't up yet: the same.
+    expect((await waitFor(timeline([0, notRunning], [50, exported]).read, { ref: "e104" })).met).toBe(true);
+    // What isn't running shows nothing: gone holds. Other unreadable screens say nothing either way.
+    expect((await waitFor(timeline([0, notRunning]).read, { text: "正在导出", gone: true })).met).toBe(true);
+    expect((await waitFor(timeline([0, { ...notRunning, error: "no frontmost app" }]).read, { text: "x1", gone: true, timeout: 0.05 })).met).toBe(false);
+  });
+
+  test("an error that waiting won't fix stops the wait at once", async () => {
+    const locked: Observation = { app: "", window: "", elements: [], error: "the screen is locked, so no app windows can be read or used. Ask the user to unlock the Mac; retrying won't help." };
+    const t0 = performance.now();
+    const w = await waitFor(timeline([0, locked]).read, { text: "x1", timeout: 5 });
+    expect(w.met).toBe(false);
+    expect(w.stopped).toContain("locked");
+    expect(performance.now() - t0).toBeLessThan(50);
+    expect((await runWait(timeline([0, locked]).read, { text: "x1" })).note).toStartWith("stopped: the screen can't be read");
+  });
+
+  test("bad waits are refused at once: no condition, state without ref, a ref not on the caller's screen", async () => {
+    const a = timeline([0, exported]);
+    expect(await runWait(a.read, {})).toEqual({ error: "wait needs text or ref" });
+    expect(await runWait(a.read, { text: "  " })).toEqual({ error: "wait needs text or ref" });
+    expect(await runWait(a.read, { state: "enabled", text: "x" })).toEqual({ error: "wait needs a ref for state" });
+    expect(await runWait(a.read, { ref: "e999" }, exporting)).toEqual({ error: "unknown ref" });
+    expect(a.log.reads).toBe(0);
+  });
+
+  test("the reply: the change since the caller's screen, plus met and waited_ms", async () => {
+    const met = await runWait(timeline([0, exporting], [50, exported]).read, { text: "Export complete" });
+    const ok = actReply([met], false, describe(exporting, met.obs!, 0, { waited: true }).text).replace(/"waited_ms":\d+/, '"waited_ms":N');
+    expect(ok).toBe(`result: {"met":true,"waited_ms":N}
+
+changed: 2 new, 2 gone. Only these lines changed (+ new, ~ changed, - gone: don't use it); every other ref from your last screen is unchanged and still valid.
+app: 预览 | window: 报告
++ e103 Text "Export complete"
++ e104 Button "完成"
+- e101 Text "正在导出…"
+- e102 Button "取消"`);
+    const late = await runWait(timeline([0, exporting]).read, { text: "Export complete", timeout: 0.05 });
+    const no = actReply([late], false, describe(exporting, late.obs!, 0, { waited: true }).text).replace(/"waited_ms":\d+/, '"waited_ms":N');
+    expect(no).toBe(`result: {"met":false,"waited_ms":N,"note":${JSON.stringify(NOT_MET)}}
+
+did not change while waiting.
+The screen is the same as in your last reply, and all its refs still hold.
+app: 预览 | window: 报告`);
+    // Without waited (an action ran too), "did not change" keeps its advice about the action.
+    expect(describe(exporting, late.obs!).text).toStartWith("did not change: the action probably had no effect.");
+  });
+
+  test("a wait as a step in a batch: runs after the change settles, and one that isn't met stops the batch", async () => {
+    let done = false;
+    const log: string[] = [];
+    const read = async () => (done ? exported : exporting);
+    const run = async (st: { action: string; ref?: string; text?: string; timeout?: number }) => {
+      log.push(`run ${st.action} ${st.ref ?? st.text ?? ""}`.trim());
+      if (st.action === "wait") return runWait(read, st);
+      if (st.ref === "e102") setTimeout(() => { done = true; }, 60);
+      return { ok: true };
+    };
+    const wait = async (before: string | undefined) => { log.push(`settle ${before ? "known" : "?"}`); return read(); };
+    const r = await runSteps([{ action: "press", ref: "e102" }, { action: "wait", text: "Export complete" }, { action: "press", ref: "e104" }], run, wait, shape(exporting));
+    expect(log).toEqual(["run press e102", "settle known", "run wait Export complete", "run press e104"]);
+    expect(r.results[1]).toMatchObject({ met: true });
+    expect(r.screen).toBe(shape(exported));  // the wait's last read: the final settle measures from there
+    done = false; log.length = 0;
+    const stop = await runSteps([{ action: "wait", text: "nope", timeout: 0.05 }, { action: "press", ref: "e104" }], run, wait, shape(exporting));
+    expect(log).toEqual(["run wait nope"]);
+    expect(stop.results).toHaveLength(1);
+    expect(stop.results[0]).toMatchObject({ met: false, note: NOT_MET });
   });
 });

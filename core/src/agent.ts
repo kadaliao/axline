@@ -1,7 +1,7 @@
 import { MacDriver, type Element, type Observation } from "./driver.ts";
 import { decide as planDecide, type ActStep, type Expect, type Step } from "./policy.ts";
 import { ask, locate, VISION_MAX } from "./vision.ts";
-import { bigChange, changes, changesUI, gapAfter, isBrowser, settle, shape, waits } from "./screen.ts";
+import { bigChange, changes, changesUI, gapAfter, has, isBrowser, norm, settle, shape, textOf, waits } from "./screen.ts";
 import * as cache from "./cache.ts";
 
 /** What the loop needs from the helper. Callers that already run one (the MCP server) pass it in; tests pass a fake. */
@@ -23,34 +23,13 @@ const reader = (driver: Driver) => (quiet: boolean) => driver.observe(undefined,
 // Text on these roles proves nothing: controls name places you could go next, one-line fields echo what was typed.
 const NO_PROOF = new Set(["Button", "MenuItem", "MenuBarItem", "MenuButton", "Link", "Tab", "CheckBox", "RadioButton",
   "PopUpButton", "Row", "Cell", "List", "Slider", "TextField", "SearchField", "ComboBox"]);
-// Case, width, line breaks and digit grouping ("6,912", "6 912" vs "6912") don't matter (NFKC turns no-break spaces into
-// spaces), nor invisible format marks (Calculator writes "\u200e21" and "\u200e7\u200e+\u200e7").
-const norm = (s: string) => s.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase().replace(/(\d)[,' ](?=\d{3}(?!\d))/g, "$1").replace(/\s+/g, " ").trim();
-const textOf = (e: Element) => [e.label, e.value].filter(Boolean).join(" ");
+// Text is compared with norm() and has() (screen.ts, shared with the wait action): case, width, digit grouping and
+// invisible marks don't matter, and a number or latin word matches only as a whole token.
+export { has };
 const content = (o: Observation) => (o.elements ?? []).filter((e) => !NO_PROOF.has(e.role)).map((e) => norm(textOf(e)));
 // A text area's own text: its value when it has a title, else its label (the helper cuts labels at 80 characters).
 const areaText = (e: Element) => e.value ?? e.label;
 const areas = (o: Observation) => (o.elements ?? []).filter((e) => e.role === "TextArea");
-
-const alnum = /[a-z0-9]/;
-/**
- * `want` in `text` as a whole token: a digit or latin letter may not continue it on either side, so "444" is not in
- * "4440", "-444" or "444.5", and "port" not in "report". Chinese and Japanese have no word breaks and match anywhere.
- * Both sides are norm()ed.
- */
-export function has(text: string, want: string): boolean {
-  if (!want) return false;
-  const num0 = /^\d/.test(want), num1 = /\d$/.test(want);
-  for (let i = text.indexOf(want); i >= 0; i = text.indexOf(want, i + 1)) {
-    const b = text[i - 1] ?? "", bb = text[i - 2] ?? "", a = text[i + want.length] ?? "", aa = text[i + want.length + 1] ?? "";
-    if (alnum.test(want[0]) && alnum.test(b)) continue;
-    if (alnum.test(want.at(-1)!) && alnum.test(a)) continue;
-    if (num0 && ((b === "." && /\d/.test(bb)) || (/[-−]/.test(b) && !alnum.test(bb)))) continue;  // 1.444, -444
-    if (num1 && a === "." && /\d/.test(aa)) continue;                                             // 444.5
-    return true;
-  }
-  return false;
-}
 
 /** A sheet, dialog or alert is up now that wasn't when the batch started ("Replace it?", "Couldn't save"). */
 const dialogCame = (start: Observation | undefined, now: Observation) => now.sheet !== undefined && now.sheet !== start?.sheet;

@@ -9,6 +9,14 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Added
+
+- A `wait` action, alone or in a batch: `wait{text}` returns once a text shows,
+  `gone: true` once it goes, and `wait{ref, state}` once an element is enabled, checked
+  or selected. It only reads (quietly), keeps reading while the app or window is not up
+  yet, and gives up after `timeout` seconds (default 30, at most 120) with `met: false`.
+  See [waiting for a condition](docs/concepts.md#waiting-for-a-condition).
+
 ## [0.7.1] - 2026-11-16
 
 A fix for `open`, a Homebrew formula, and the comparison with agent-desktop run again:

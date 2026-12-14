@@ -114,6 +114,8 @@ prompts or their own clients.
 - Batch predictable steps (keypad presses, select all then Bold) with `then`.
 - Use `set_value` for text fields, `menu{path}` or a shortcut for commands, and
   `find_text` to read long pages.
+- For slow work (an export, a download, a page load), `act {action:"wait", text:"…"}`
+  returns once the text shows, instead of observing again or sleeping.
 - After `did not change`, try something else instead of repeating the action.
 - After `unknown ref`, use a ref from the latest reply.
 - If the element list is sparse (canvas, games), use `screenshot` then `click_at`, or

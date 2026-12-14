@@ -98,6 +98,8 @@ The helper also:
   It turns observations into the text lines models see (`render`), and translates refs.
 - **screen.ts.** Logic shared by the MCP server and the agent:
   - `settle` re-reads until the screen is quiet;
+  - `waitFor` re-reads quietly until a `wait` condition holds (`holds`), with the text
+    matching (`norm`, `has`) the agent's finish check uses;
   - `describe` chooses between `did not change`, a change list and the full screen;
   - `runSteps` runs a batch.
 

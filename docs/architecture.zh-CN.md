@@ -82,6 +82,7 @@ helper 还会：
 - **driver.ts。** `MacDriver` 启动 helper，按 id 把回复和请求对上。它把观察结果转成模型看到的文字行（`render`），并换算 ref。
 - **screen.ts。** MCP 服务和 agent 共用的逻辑：
   - `settle` 反复读取，直到屏幕安静下来；
+  - `waitFor` 静默地反复读取，直到 `wait` 的条件成立（`holds`），文字匹配（`norm`、`has`）和 agent 的完成检查共用；
   - `describe` 决定回 `did not change`、变化列表还是整个屏幕；
   - `runSteps` 执行一个批量。
 
