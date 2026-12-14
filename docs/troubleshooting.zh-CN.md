@@ -46,6 +46,8 @@
 | `accessibility info is sparse here` | 这个应用给辅助功能的信息很少（画布、游戏、部分 Electron 应用） | 先 `screenshot` 再 `click_at`，或者用 `click_visual` / `read_visual` |
 | `… was launched but is not running` | 应用一启动就退出了，或者还在加载 | 再 `open_app` 一次，还不行就报告 |
 | `no app named …` | macOS 按这个名字找不到应用 | 用应用在「应用程序」文件夹里的名字 |
+| `not clicked: … is at its position` | 这个元素需要真实点击，但它被别的窗口、表单、弹出框或菜单挡住了，或者滚出了可见区域。什么也没发送 | 关掉或回应挡住它的东西，或者把元素滚动到可见处，再重新 observe |
+| `press failed (accessibility error …), but it may still have reached the app` | 应用对按下操作回了一个错误，但这个错误说明不了它有没有执行，所以没有改用点击 | 先 observe 再决定要不要重试，免得按两次 |
 
 ## 已知限制
 

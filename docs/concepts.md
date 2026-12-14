@@ -97,7 +97,10 @@ Some behavior applies to all actions:
 - `type` without a `ref` inserts the text through accessibility into a focused native
   field and waits briefly for a field to take focus. Web fields get real key events.
 - Elements inside web content (browsers, Electron apps) get a real click, because those
-  apps ignore the accessibility press.
+  apps ignore the accessibility press. So do elements that have no press action. A real
+  click brings the app forward, is sent only when the element's own window is at its
+  position (otherwise the action fails with `not clicked: …` and nothing is sent), and
+  the reply says `"via":"click"`.
 - Files in Finder and in open and save panels are listed as `Row` (list view) or `Cell`
   (column, icon and gallery view). `press` selects one, which in column view shows a
   folder's contents; `open` opens it. Icon and gallery view list only the files that are
