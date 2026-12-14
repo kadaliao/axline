@@ -1,8 +1,8 @@
 # 11. Waiting for a condition
 
-- **Status:** planned
+- **Status:** in progress
 - **Priority:** P2
-- **Depends on:** nothing
+- **Depends on:** (04) for the fixture test; the rest needs nothing
 - **Size:** one session (short)
 
 ## Why
@@ -25,13 +25,28 @@ a full screen each time, or give up early.
 - A wait that times out keeps the action's own delivery result, so the action never
   looks safe to retry.
 
+## Current state
+
+- `settle` in `core/src/screen.ts` re-reads every 50 ms until the screen stops changing,
+  for at most `waits.max` (3 s). Its first read may raise the window and draw the glow;
+  the reads after it pass `quiet`.
+- The MCP server's `read` in `core/src/mcp.ts` follows whatever is in front when the
+  observed app is not running (after cmd+q). A wait can't use it as it is: it must keep
+  reading the named app while that app is still starting.
+- The token matching is `norm` and `has` in `core/src/agent.ts`. The finish check
+  (`confirmed`) looks only at "content", which leaves out controls and fields
+  (`NO_PROOF`): text there proves nothing about a goal. A wait is not a proof, and a
+  button or a field coming up ("Done", "Continue") is a common thing to wait for.
+- `runSteps` in `screen.ts` stops a batch only at an `error`.
+
 ## Plan
 
 1. **A `wait` action**, usable alone or as a step in a batch:
    - `wait{text?, gone?, ref?, state?, timeout?}`;
-   - `text`: wait until it appears in the window title or content (the same token
-     matching as the agent's local finish check in `agent.ts`). With `gone: true`, wait
-     until it disappears;
+   - `text`: wait until it appears in the window title or in any element's label or
+     value (the same token matching, `norm` and `has`, as the agent's local finish check
+     in `agent.ts`, but over every element). With `gone: true`, wait until it
+     disappears;
    - `ref` + `state` (`enabled`, `checked`, `selected`): wait for that element's state;
    - timeout defaults to 30 s, maximum 120 s. Poll with quiet reads, backing off from
      100 ms to 500 ms;
@@ -40,7 +55,7 @@ a full screen each time, or give up early.
    clicking Export, wait for 'Export complete'"), and `waits` that time out tell the
    planner instead of failing the run.
 3. **Tests** in `screen.test.ts` with fake observations (appearing text, disappearing
-   text, timeout), and one fixture test.
+   text, timeout), and one fixture test once the fixture app of plan 04 exists.
 4. **Docs:** the concepts actions table, MCP and the planner prompt, in both languages.
 
 ## Done when
