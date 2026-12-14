@@ -21,6 +21,11 @@ if (cmd === "run" && rest.length) {
   await import("./mcp.ts");
 } else if (cmd === "version" || cmd === "--version") {
   console.log((await import("./version.ts")).versionLine());
+} else if (cmd === "setup") {
+  process.exit((await import("./setup.ts")).setup(rest));
+} else if (cmd === "guide") {
+  const { guide } = await import("./guide.ts");
+  process.stdout.write(guide((await import("./instructions.ts")).visionConfigured()));
 } else if (cmd === "doctor") {
   await (await import("./doctor.ts")).doctor();
 } else if (cmd === "cache") {
@@ -33,5 +38,5 @@ if (cmd === "run" && rest.length) {
     console.log(`(${Object.keys(db).length} entries in ${file})`);
   }
 } else {
-  console.log('usage: axline run "<goal>" [--no-cache] | axline observe [app] | axline mcp | axline doctor | axline cache [clear] | axline --version');
+  console.log('usage: axline run "<goal>" [--no-cache] | axline observe [app] | axline mcp | axline setup [client] | axline guide | axline doctor | axline cache [clear] | axline --version');
 }
