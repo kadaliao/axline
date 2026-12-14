@@ -208,6 +208,17 @@ and the agent's logs and cache.
 - **Prompts.** +245 characters in the MCP instructions, +27 in the `act` description,
   +240 in the planner prompt: the same two sentences (password fields; `refused:`).
 
+**Not yet run: the end-to-end suite.** The screen locked partway through the work (not
+from anything the helper sent: no HID input at all in the minutes before, and
+`check_shortcut` posts nothing) and stayed locked, so none of the new or changed cases in
+`tests/e2e/cases.ts` has run against this helper. Before this plan is `done`, run
+`bun tests/e2e/run.ts` with the screen unlocked; every case asks `check_shortcut` first
+and stops before sending a shortcut it would let through. The decision itself was checked
+through `check_shortcut` for every combination in the suite (refused without the
+override, allowed with `AXLINE_ALLOW_SYSTEM_KEYS=1`), and the fixture's stand-in items
+were read (not pressed) while locked: "Empty Bin" reports virtual key 51, glyph 23, shift;
+"锁定屏幕" reports `Q` with control.
+
 Not done: the real Apple menu in Chinese (it follows the system language, which wasn't
 changed; the fixture's Chinese-titled stand-in covers title independence). `key` is
 not refused while a password field has focus, so single-key presses can still type into
