@@ -77,10 +77,10 @@ frontmost app.
 Open an issue with the [bug report
 template](https://github.com/kadaliao/open-computer-use/issues/new/choose). Include:
 
-- the ocu version (the release tag, or `git rev-parse --short HEAD` for a checkout) and
-  your macOS version;
+- the output of `ocu --version` (from a checkout, `bun src/cli.ts --version` in `core/`,
+  plus `git rev-parse --short HEAD`) and your macOS version;
 - how you ran it: the CLI, or MCP and which host;
-- the output of `ocu doctor`;
+- the output of `ocu doctor` (its first line is the same version line);
 - the goal or the tool calls, and what happened.
 
 Screen text, screenshots and the action cache show what was on your screen. Remove

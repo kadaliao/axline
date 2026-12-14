@@ -1,6 +1,6 @@
 # 02. CI and a version command
 
-- **Status:** planned
+- **Status:** in progress (all but the first CI run, which needs the branch pushed)
 - **Priority:** P0
 - **Depends on:** nothing
 - **Size:** one session (short)
@@ -62,3 +62,24 @@ target and version.
 - `ocu --version` works from a release build and from a checkout.
 - `release.sh v9.9.9` fails with a clear message when `package.json` says something else.
 - Docs in both languages and both changelogs are updated.
+
+## Progress
+
+Implemented on branch `plan-02-ci-and-version`; what remains is the first CI run on
+GitHub after the branch is pushed. Then set the status to `done` and add the Outcome.
+
+- Every workflow command, run locally on an Apple silicon Mac (Bun 1.4.5) from a clean
+  `core/node_modules` and `mac/.build`: `bun install --frozen-lockfile`, `bun test`
+  (59 pass), `bun run typecheck`, `bun scripts/check-docs.ts` and
+  `swift build -c release` all exit 0, about 20 s in all (the hosted runner will be
+  slower; `timeout-minutes` is 15). The workflow also runs `bun src/cli.ts --version`,
+  which checks the JSON import.
+- Actions pinned by commit: `actions/checkout` v7.0.1, `oven-sh/setup-bun` v2.2.0.
+- The version line comes from `core/src/version.ts`, used by the CLI, `doctor` and
+  `mcp.ts`. A binary compiled the way `release.sh` builds it prints
+  `ocu 0.7.1 (arm64, helper <dir>/ocu-mac)` when run outside the checkout, and its MCP
+  `initialize` reply reports version 0.7.1.
+- `release.sh v9.9.9` exits 1 with
+  `tag v9.9.9 does not match core/package.json (version 0.7.1); expected v0.7.1` before
+  calling `swift`, `bun`, `cp` or `tar` (checked with logging stand-ins first on `PATH`).
+  With no argument, `git describe` on an untagged commit fails the same way.

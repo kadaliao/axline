@@ -14,8 +14,8 @@ about checking changes on a real desktop, not only in tests.
 
 ## Ways to help
 
-- **Report a bug** with the bug report template. Include the ocu version, your macOS
-  version, how you ran it (CLI, or MCP and which host), the output of `ocu doctor`, and
+- **Report a bug** with the bug report template. Include the output of `ocu --version`,
+  your macOS version, how you ran it (CLI, or MCP and which host), the output of `ocu doctor`, and
   the goal or tool calls. Remove anything private from screen text and screenshots.
 - **Report an app that doesn't work well**: what you tried, what the screen looked like
   (`ocu observe <app>`), and what happened.
@@ -70,6 +70,12 @@ bun bench/mcp-perf.ts after         # MCP timing and reply size, if you touched 
 
 Run the same commands on `master` first, so you can compare. Put the before and after
 numbers in the pull request.
+
+**CI** (`.github/workflows/ci.yml`) runs on every pull request and every push to
+`master`, on a hosted Apple silicon Mac: `bun install --frozen-lockfile`, `bun test`,
+`bun run typecheck`, `bun scripts/check-docs.ts`, `swift build -c release` and
+`ocu --version`. It can't grant Accessibility, so nothing in it drives an app; the
+helper and benchmark checks above stay on your own Mac.
 
 ## Conventions
 

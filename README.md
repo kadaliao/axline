@@ -132,11 +132,12 @@ each action, works out what changed, and runs the built-in agent.
 
 | Command | What it does |
 | --- | --- |
-| `ocu doctor` | Checks permissions and which planner, Jev and vision keys answer |
+| `ocu doctor` | Prints the version line, then checks permissions and which planner, Jev and vision keys answer |
 | `ocu observe [app]` | Prints an app's elements (the frontmost app if none is named) |
 | `ocu mcp` | Runs the MCP server over stdio |
 | `ocu run "<goal>" [--no-cache]` | Runs the built-in agent on a goal |
 | `ocu cache [clear]` | Lists or clears the action cache |
+| `ocu --version` | Prints the version, the architecture and the helper path (also `ocu version`) |
 
 ## Safety and privacy
 

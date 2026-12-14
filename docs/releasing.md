@@ -11,9 +11,9 @@ version may change the screen format or tool behavior, and the changelog says ho
 1. **Measure.** Run the benchmarks that cover what changed, and the previous release on
    the same machine the same day (see [benchmarks](benchmarks.md)). Put the numbers in
    `docs/benchmarks.md` and `docs/benchmarks.zh-CN.md` if they changed.
-2. **Bump the version** in both places:
-   - `core/package.json` (`"version"`)
-   - `core/src/mcp.ts` (the `McpServer` version)
+2. **Bump the version** in `core/package.json` (`"version"`). It is the only place:
+   `ocu --version`, `ocu doctor` and the MCP server read it from there, and
+   `release.sh` refuses a tag that isn't `v` plus this version.
 3. **Update the changelog.** In `CHANGELOG.md` and `CHANGELOG.zh-CN.md`, rename
    *Unreleased* / *未发布* to the new version and date, add a new empty *Unreleased*
    section, and add the compare link at the bottom.
@@ -39,12 +39,14 @@ version may change the screen format or tool behavior, and the changelog says ho
    ```
 
    The archive holds `ocu` (the core compiled with Bun, no Bun needed to run it),
-   `ocu-mac`, `install.sh`, both READMEs and the license.
+   `ocu-mac`, `install.sh`, both READMEs and the license. The script stops before
+   building anything if the tag doesn't match `core/package.json`.
 7. **Try the archive** on a clean path before publishing:
 
    ```sh
    cd "$(mktemp -d)" && tar xzf /path/to/dist/ocu-v0.7.0-macos-arm64.tar.gz
    OCU_HOME="$PWD/home" sh ocu-v0.7.0-macos-arm64/install.sh
+   "$PWD/home/ocu" --version
    "$PWD/home/ocu" doctor
    ```
 

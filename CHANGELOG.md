@@ -9,6 +9,18 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Added
+
+- `ocu --version` (or `ocu version`) prints `ocu <version> (<arch>, helper <path>)`, and
+  `ocu doctor` prints the same line first. Bug reports ask for it.
+- CI on every pull request and push to `master`: unit tests, typecheck, docs check and
+  the helper build, on a hosted Apple silicon Mac.
+
+### Changed
+
+- The version is kept only in `core/package.json`; the MCP server reads it from there.
+  `scripts/release.sh` stops before building when its tag doesn't match.
+
 ## [0.7.1] - 2026-11-16
 
 A fix for `open`, a Homebrew formula, and the comparison with agent-desktop run again:

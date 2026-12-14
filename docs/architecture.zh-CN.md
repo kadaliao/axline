@@ -18,7 +18,7 @@ mac/                     Swift helper（ocu-mac），只有一个文件
   Sources/ocu-mac/main.swift
 core/                    TypeScript core，用 Bun 运行
   src/
-    cli.ts               ocu run / observe / mcp / doctor / cache
+    cli.ts               ocu run / observe / mcp / doctor / cache / --version
     mcp.ts               MCP 服务：工具、服务说明、借用 key
     driver.ts            和 helper 通信；ref 编号；把屏幕渲染成文字
     screen.ts            等屏幕稳定、变化回复、批量（MCP 和 agent 共用）
@@ -27,6 +27,7 @@ core/                    TypeScript core，用 Bun 运行
     cache.ts             动作缓存
     vision.ts            截图兜底（定位和提问）
     doctor.ts            ocu doctor
+    version.ts           ocu --version；版本号只从 package.json 读
     *.test.ts            单元测试（bun test）
   bench/                 基准测试（见 benchmarks.zh-CN.md）
 scripts/

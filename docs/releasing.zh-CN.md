@@ -7,9 +7,7 @@
 ## 检查清单
 
 1. **测量。** 跑覆盖这次改动的基准测试，并在同一台机器、同一天跑一遍上一个版本做对比（见[基准测试](benchmarks.zh-CN.md)）。数字有变化就更新 `docs/benchmarks.md` 和 `docs/benchmarks.zh-CN.md`。
-2. **改版本号**，两处都要改：
-   - `core/package.json`（`"version"`）
-   - `core/src/mcp.ts`（`McpServer` 的 version）
+2. **改版本号**，只改 `core/package.json`（`"version"`）这一处：`ocu --version`、`ocu doctor` 和 MCP 服务都从这里读，`release.sh` 也会拒绝不等于 `v` 加这个版本号的 tag。
 3. **更新 CHANGELOG。** 在 `CHANGELOG.md` 和 `CHANGELOG.zh-CN.md` 里，把 *Unreleased* / *未发布* 改成新版本号和日期，再加一个空的 *Unreleased* / *未发布*，并在文末补上对比链接。
 4. **检查。**
 
@@ -32,12 +30,13 @@
    ./scripts/release.sh v0.7.0   # -> dist/ocu-v0.7.0-macos-arm64.tar.gz
    ```
 
-   压缩包里有 `ocu`（用 Bun 编译的 core，运行时不需要装 Bun）、`ocu-mac`、`install.sh`、中英文 README 和许可证。
+   压缩包里有 `ocu`（用 Bun 编译的 core，运行时不需要装 Bun）、`ocu-mac`、`install.sh`、中英文 README 和许可证。tag 和 `core/package.json` 对不上的话，脚本在构建之前就会停下。
 7. **发布前先在干净路径里试装：**
 
    ```sh
    cd "$(mktemp -d)" && tar xzf /path/to/dist/ocu-v0.7.0-macos-arm64.tar.gz
    OCU_HOME="$PWD/home" sh ocu-v0.7.0-macos-arm64/install.sh
+   "$PWD/home/ocu" --version
    "$PWD/home/ocu" doctor
    ```
 
