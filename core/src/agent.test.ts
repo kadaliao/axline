@@ -1,6 +1,6 @@
 // The agent loop against a scripted fake app and a scripted planner: no helper, no network.
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Action, Element, Observation } from "./driver.ts";
@@ -737,5 +737,34 @@ describe("wait steps", () => {
     expect(r.ok).toBe(true);
     expect(run2.calls.length).toBe(1);
     expect(r.steps.filter((s) => s.tier === "cache").map((s) => (s.step as Step).action)).toEqual(["press", "wait"]);
+  });
+});
+
+describe("password fields", () => {
+  const SECRET = "hunter2-Zq9";
+  const login = () => new Fake("Bank", "Sign in", [el("e1", "TextField", "User name"), el("e2", "SecureTextField", "Password"), el("e3", "Button", "Sign in")],
+    (a, f) => { if (a.action === "type" && a.ref === "e2") f.els = f.els.map((e) => (e.ref === "e2" ? { ...e, state: ["filled"] } : e)); });
+
+  test("a password field's label is no proof, nor the password typed into it", () => {
+    const o = (els: Element[]): Observation => ({ app: "x", window: "a", elements: els });
+    const before = o([el("e3", "Button", "Sign in")]);
+    expect(confirmed("Password", [before], o([el("e2", "SecureTextField", "Password")]))).toBe(false);
+    expect(confirmed(SECRET, [before], o([{ ...el("e2", "SecureTextField", "Password"), state: ["filled"] }]), { texts: [SECRET], last: true })).toBe(false);
+    expect(confirmed("Password", [before], o([el("e2", "Text", "Password")]))).toBe(true);  // the same text as content still counts
+  });
+
+  test("what the agent types into one is blanked in its log, step log and history, and the run isn't cached", async () => {
+    const lines: string[] = [];
+    const f = login();
+    const p = planner([{ action: "type", ref: "e1", text: "alice" }, { action: "type", ref: "e2", text: SECRET }], [{ action: "done", summary: "filled in" }]);
+    const r = await runTask(`sign in as alice with password ${SECRET}`, { driver: f, decide: p.decide, log: (s) => lines.push(s) });
+    expect(r.ok).toBe(true);
+    expect(f.log).toContain("type e2");  // typed all the same
+    const kept = JSON.stringify([lines, r.steps, p.calls.map((c) => c.history)]);
+    expect(kept).not.toContain(SECRET);
+    expect(kept).toContain('"text":"alice"');  // only the password field's text is blanked
+    expect(kept).toContain('"text":"(redacted)"');
+    const file = process.env.AXLINE_CACHE_FILE!;
+    expect(existsSync(file) ? readFileSync(file, "utf8") : "").not.toContain("hunter");
   });
 });

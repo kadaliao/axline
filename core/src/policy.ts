@@ -16,6 +16,7 @@ const env = process.env;
 const STATE = `After the label an element may show its state: [checked] (checkbox or menu item that is on), [mixed], [selected]
 (the chosen radio button, tab, row or cell), [disabled], and = "..." (current value of a field, pop-up button or slider).
 A checkbox without [checked] is off, a radio button without [selected] is not chosen. Read state from this list, not with read_visual.
+A SecureTextField is a password field: its text is never shown, [filled] when it holds some. Type into it only with its ref.
 A "dialog open" line under the window means a sheet or alert is up; its controls come first: deal with it before the rest.`;
 // What a batch may contain. The loop in agent.ts enforces the same rules: keep the two in step.
 const BATCH = `Send in one reply every step you can already predict, one JSON object per line. They run in order:
@@ -69,7 +70,8 @@ In Finder, the 前往 (Go) menu opens standard folders in one step: {"action":"m
 In an open or save panel, go to a folder by its path instead of clicking through the sidebar: {"action":"key","key":"cmd+shift+g"}, {"action":"type","text":"~/Downloads/its name"}, {"action":"key","key":"return"}, all in one reply (the panel must already be open and on your screen).
 In Safari, if find_text misses text a page should have (e.g. a Wikipedia infobox), Reader mode is probably on and hides it: {"action":"menu","path":["显示","隐藏阅读器"]} (English: View > Hide Reader), then search again.
 Rules: "type" inserts text; pass the "ref" of the target text field/area when it is on your screen. Elements with role Text are read-only context.
-Prefer the menu action over guessing keyboard shortcuts. If an action had no visible effect, do not repeat it; try another way. Reply done as soon as the goal is visibly achieved.`;
+Prefer the menu action over guessing keyboard shortcuts. If an action had no visible effect, do not repeat it; try another way. Reply done as soon as the goal is visibly achieved.
+An error starting "refused:" says what was refused and why; nothing was done. Follow what it says; don't retry it.`;
 
 // Tier 1: optional fast decision model (e.g. a Jev server). Expected to return {step, confidence}.
 async function fastPath(goal: string, history: string[], obs: Observation, signal?: AbortSignal): Promise<Step[] | null> {
