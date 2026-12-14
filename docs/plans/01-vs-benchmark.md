@@ -48,6 +48,16 @@ comparison section of `docs/benchmarks.md`.
 5. **Disturbance.** Before and after each run, record the frontmost app and the pointer
    position. Report how often each tool left the user's app behind or moved the pointer.
    Plan 04 is measured with this.
+   - Orca's task benchmark
+     ([`config/benchmarks/computer-use/README.md`](https://github.com/stablyai/orca/blob/main/config/benchmarks/computer-use/README.md),
+     Linux and Windows only so far) does this more strictly, and the same ideas fit here:
+     a small sentinel window plays the user's app; an observer starts before the tool
+     and samples the frontmost app, the pointer and the clipboard owner about every
+     4 ms until the run ends; separate probes type into the sentinel during a click and
+     a scroll, to catch keys landing in the wrong app; and an idle run and a deliberate
+     focus-stealing run must give the expected answers before the numbers count.
+   - Sampling during the run, not only before and after, catches a tool that takes
+     focus and gives it back. Add the clipboard once plan 15's paste exists.
 6. **Privacy.** Committed results and docs carry only numbers and task ids, never
    answers or screen text: these contain the tester's files, device names and hardware.
 7. `summary.ts` prints the Markdown table used in `docs/benchmarks.md`, grouped by
@@ -55,7 +65,9 @@ comparison section of `docs/benchmarks.md`.
 
 ## Out of scope
 
-Other competitors, and a hosted leaderboard.
+Other competitors, and a hosted leaderboard. Orca's `orca computer` is the obvious next
+one to compare with, since it is also accessibility-first and text-based; it runs inside
+the Orca app, so set-up is heavier. Leave it for a later round.
 
 ## Done when
 

@@ -34,12 +34,16 @@ envelope. Sessions keep state between commands. A skill teaches agents the loop:
    - `ocu observe <app>` and `ocu act '<json>'`, with the same text replies as MCP, or
      `--json`;
    - `ocu screenshot <file>`;
-   - exit codes follow the error codes from plan 09.
+   - exit codes follow the error codes from plan 09;
+   - `ocu act -` reads the JSON from stdin, so typed text (a password the user asked
+     for) stays out of shell history. Orca has `--text-stdin` and `--value-stdin` for the
+     same reason.
 3. **One caller at a time.** The server serializes calls, so two scripts can't interleave
    input.
-4. **An agent guide.** `ocu guide` prints the MCP server instructions adapted for the
-   shell. Add a Claude Code skill (`skills/ocu/SKILL.md`), plus a short snippet for
-   `AGENTS.md` files, in the README.
+4. **The guide for the shell.** Plan 16 adds `ocu guide` and a skill whose stub loads
+   it. Here, add the shell loop to that guide (`ocu observe`, `ocu act`, refs across
+   commands, exit codes), plus a short snippet for `AGENTS.md` files in the README. If
+   plan 16 isn't done yet, do its guide and skill steps first.
 5. **Docs** in both languages: README commands, a shell section in MCP setup (or its own
    page), and configuration.
 
