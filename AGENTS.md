@@ -9,10 +9,14 @@ Notes for coding agents working on this repository. People should start with
   sends input, takes screenshots and draws the overlay, speaking line-delimited JSON
   over stdio.
 - `core/src/`: the TypeScript core, run with Bun. `cli.ts` (commands), `mcp.ts` (MCP
-  server), `driver.ts` (helper client, refs, rendering), `screen.ts` (settle, change
-  replies, batches), `agent.ts` (built-in agent), `policy.ts` (planner prompt, model
-  tiers), `cache.ts`, `vision.ts`, `doctor.ts`, `version.ts`, `env.ts` (settings:
-  `AXLINE_*`, with the old `OCU_*` names as a fallback).
+  server), `instructions.ts` (the MCP server instructions), `driver.ts` (helper client,
+  refs, rendering), `screen.ts` (settle, change replies, batches), `agent.ts` (built-in
+  agent), `policy.ts` (planner prompt, model tiers), `cache.ts`, `vision.ts`, `doctor.ts`,
+  `version.ts`, `env.ts` (settings: `AXLINE_*`, with the old `OCU_*` names as a
+  fallback), `setup.ts` (`axline setup`: client configs), `self.ts` (which binary runs),
+  `guide.ts` (`axline guide`).
+- `skills/axline/SKILL.md`: the agent skill. A stub that finds the binary and runs
+  `axline guide`, so it rarely needs to change.
 - `core/bench/`: benchmarks against real apps. `scripts/`: release, install, docs check.
 - `tests/fixture/`: a one-file AppKit app whose controls log what happened to them.
   `tests/e2e/`: the end-to-end suite that drives the helper against it (`cases.ts` holds
@@ -37,9 +41,13 @@ failure pass removes its mark in `tests/e2e/cases.ts`.
 
 ## Rules
 
-- The screen format, the MCP tool descriptions, the server instructions in `mcp.ts` and
-  the planner prompt in `policy.ts` are prompts that models depend on. Change them
-  deliberately and keep them consistent with each other and with `docs/concepts.md`.
+- The screen format, the MCP tool descriptions, the server instructions in
+  `instructions.ts`, the guide's setup part in `guide.ts`, the skill and the planner
+  prompt in `policy.ts` are prompts that models depend on. Change them deliberately and
+  keep them consistent with each other and with `docs/concepts.md`.
+- `axline setup` edits other programs' config files. Keep its rules (only our entry
+  changes, a backup, an atomic write, refuse what doesn't parse, never print values) and
+  test changes with fixtures in `setup.test.ts`, never against your own configs.
 - Don't loosen the agent's local finish check (`confirmed`, `proofOf`, `unseenClaim` in
   `agent.ts`); add tests to `agent.test.ts` for any change to it.
 - Never print or log key values. Variable names only.
