@@ -69,9 +69,8 @@ The per-task numbers, the setup and the limits of the test are in
 
 ## Requirements
 
-- macOS 13 or later, on Apple silicon or Intel. Intel builds start with the release after
-  0.8.0; for 0.8.0 on an Intel Mac, [build from source](#build-from-source). Day-to-day
-  testing is on macOS 26.
+- macOS 13 or later, on Apple silicon or Intel. Intel builds start with 0.9.0.
+  Day-to-day testing is on macOS 26.
 - **Accessibility** permission for the app that runs axline: your terminal, or the GUI app
   that hosts the MCP server.
 - **Screen Recording** permission only for screenshots and the vision fallback.

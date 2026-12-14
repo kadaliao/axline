@@ -42,8 +42,8 @@ silicon the x86_64 build does run under Rosetta, but its first start takes about
 while Rosetta translates it.)
 
 **0.8.0 doesn't start on macOS 13 to 15 (Apple silicon).** Its `axline` was built for macOS
-26 by mistake; `vtool -show-build "$(which axline)"` shows `minos 26.0`. Later releases are
-built for macOS 13; until the next one is out, [build from source](../README.md#build-from-source).
+26 by mistake; `vtool -show-build "$(which axline)"` shows `minos 26.0`. Releases from 0.9.0 are
+built for macOS 13: upgrade, or [build from source](../README.md#build-from-source).
 
 **"helper not built"** (source checkout). Run `swift build -c release` in `mac/`.
 
@@ -171,7 +171,7 @@ frontmost app.
   `find_text`. Turn it off with View > Hide Reader, then search again.
 - **Calculators** apply operator precedence and have no parentheses. Press `=` to get
   intermediate results first.
-- **Intel builds** start with the release after 0.8.0. They are cross-built on Apple
+- **Intel builds** start with 0.9.0. They are cross-built on Apple
   silicon and checked under Rosetta, not on an Intel Mac.
 
 ## Reporting a bug

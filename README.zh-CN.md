@@ -61,8 +61,8 @@ axline 读取 Mac 应用的辅助功能树（accessibility tree），把它变�
 
 ## 系统要求
 
-- macOS 13 或更高，Apple 芯片和 Intel 都可以。Intel 版从 0.8.0 之后的版本开始提供；
-  要在 Intel Mac 上用 0.8.0，请[从源码构建](#从源码构建)。日常测试在 macOS 26 上进行。
+- macOS 13 或更高，Apple 芯片和 Intel 都可以。Intel 版从 0.9.0 开始提供。
+  日常测试在 macOS 26 上进行。
 - 运行 axline 的那个应用需要**辅助功能**权限：你的终端，或者承载 MCP 服务的 GUI 应用。
 - 只有截图和视觉兜底需要**屏幕录制**权限。
 - 只有 `axline run` 和可选的视觉工具需要模型 key，见[配置](docs/configuration.zh-CN.md)。
