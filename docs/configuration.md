@@ -5,7 +5,7 @@
 axline is configured with environment variables. `axline doctor` checks which keys answer and
 suggests a working vision setup. It prints variable names, never key values.
 
-Each `AXLINE_*` variable below was called `OCU_*` up to 0.7.1. The old names are still
+Each `AXLINE_*` variable below was called `OCU_*` up to 0.7.2. The old names are still
 read when the new one isn't set; the new one wins when both are (see
 [moving from ocu](troubleshooting.md#moving-from-ocu-to-axline)).
 

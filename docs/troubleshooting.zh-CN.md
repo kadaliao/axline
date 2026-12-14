@@ -32,7 +32,7 @@
 
 ## 从 ocu 迁移到 axline
 
-axline 在 0.7.1 及以前叫 open-computer-use，命令是 `ocu`。改名是因为另一个项目 iFurySt/open-computer-use 也安装一个 `ocu` 命令，MCP 服务报的名字也一样。为 `ocu` 做的配置照常能用；下面是改了什么，以及想迁移时怎么做。
+axline 在 0.7.2 及以前叫 open-computer-use，命令是 `ocu`。改名是因为另一个项目 iFurySt/open-computer-use 也安装一个 `ocu` 命令，MCP 服务报的名字也一样。为 `ocu` 做的配置照常能用；下面是改了什么，以及想迁移时怎么做。
 
 | 以前 | 现在 |
 | --- | --- |

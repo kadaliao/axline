@@ -2,9 +2,13 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
-axline（0.7.1 及以前叫 open-computer-use，命令是 `ocu`）的重要改动都记在这里。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0 之前，次版本号可能改动屏幕格式或工具行为，这类改动列在**变更**下。
+axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改动都记在这里。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0 之前，次版本号可能改动屏幕格式或工具行为，这类改动列在**变更**下。
 
 ## [未发布]
+
+## [0.8.0] - 2026-12-14
+
+项目改名为 axline，原来按 `ocu` 配好的环境继续可用。这一版还有：`wait` 操作，修掉 `press` 把点击发到别处的问题，以及 helper 的端到端测试。
 
 ### 新增
 
@@ -201,7 +205,8 @@ axline（0.7.1 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 第一个版本：以辅助功能为主的 macOS computer-use agent，包含 Swift helper、TypeScript core、命令行和 MCP 服务。
 
-[未发布]: https://github.com/kadaliao/axline/compare/v0.7.2...HEAD
+[未发布]: https://github.com/kadaliao/axline/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/kadaliao/axline/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/kadaliao/axline/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kadaliao/axline/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kadaliao/axline/compare/v0.6.0...v0.7.0

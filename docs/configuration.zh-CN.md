@@ -4,7 +4,7 @@
 
 axline 用环境变量配置。`axline doctor` 会检查哪些 key 能用，并给出一套能用的视觉模型配置。它只打印变量名，从不打印 key 的值。
 
-下面每个 `AXLINE_*` 变量在 0.7.1 及以前都叫 `OCU_*`。没设新名字时仍然读旧名字；两个都设了，以新名字为准（见[从 ocu 迁移](troubleshooting.zh-CN.md#从-ocu-迁移到-axline)）。
+下面每个 `AXLINE_*` 变量在 0.7.2 及以前都叫 `OCU_*`。没设新名字时仍然读旧名字；两个都设了，以新名字为准（见[从 ocu 迁移](troubleshooting.zh-CN.md#从-ocu-迁移到-axline)）。
 
 在 MCP 下，这些变量写在服务的 `env` 配置里，或者让服务从你的登录 shell 借过来（见 [MCP 接入](mcp.zh-CN.md#gui-应用里的模型-key)）。
 

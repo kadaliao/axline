@@ -2,12 +2,18 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
-All notable changes to axline, called open-computer-use (command `ocu`) up to 0.7.1.
+All notable changes to axline, called open-computer-use (command `ocu`) up to 0.7.2.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [semantic versioning](https://semver.org/). Before 1.0, a minor version may change the
 screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
+
+## [0.8.0] - 2026-12-14
+
+The project is renamed to axline, and setups made for `ocu` keep working. Also in this
+release: a `wait` action, fixes for `press` sending a click where it shouldn't, and an
+end-to-end test suite for the helper.
 
 ### Added
 
@@ -285,7 +291,8 @@ planner calls each, against 20/22 at 9.8 s and 4 calls for 0.5.0. See
 First release: an accessibility-first computer-use agent for macOS, with a Swift helper,
 a TypeScript core, a CLI and an MCP server.
 
-[Unreleased]: https://github.com/kadaliao/axline/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/kadaliao/axline/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/kadaliao/axline/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/kadaliao/axline/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kadaliao/axline/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/kadaliao/axline/compare/v0.6.0...v0.7.0
