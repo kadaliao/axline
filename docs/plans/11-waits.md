@@ -2,7 +2,7 @@
 
 - **Status:** in progress
 - **Priority:** P2
-- **Depends on:** (04) for the fixture test; the rest needs nothing
+- **Depends on:** (04) for the fixture test, now done; the rest needs nothing
 - **Size:** one session (short)
 
 ## Why
@@ -67,7 +67,7 @@ a full screen each time, or give up early.
 ## Outcome (so far)
 
 Shipped on branch `plan-11-waits`, not yet released; the plan stays `in progress` until
-the two items under "Remaining" are done.
+the bench run under "Remaining" is done.
 
 **The action.** `wait{text?, gone?, ref?, state?, timeout?}`, in `core/src/screen.ts`
 (`holds`, `waitFor`, `runWait`), used by the MCP server and the built-in agent.
@@ -117,19 +117,43 @@ the settle maximum with quiet reads, a met wait not counting as proof, a timed-o
 telling the planner without failing the run, waiting for a button to be enabled and
 pressing it in the same batch, an unknown ref, and a recorded wait being replayed.
 
-**Remaining** (both need the desktop, which was in use for plan 04 at the time):
+**Fixture tests** (`tests/e2e/cases.ts`, the `wait:` cases; plan 04 merged into this
+branch). The fixture got a "Start Export" button: it shows "Exporting…", and 2 s later
+"Export done" and enables a "Continue" button that was disabled until then. All are
+plain push buttons that `AXPress` reaches, so no fallback click is ever sent; `reset`
+cancels an export that is still running.
 
-1. Run the bench task `finder-wait-file` (`core/bench/tasks.ts`, marked not yet run): a
+- The waits run the core's code, not a copy: `t.core()` in `tests/e2e/run.ts` loads
+  `core/src/driver.ts` and starts a `MacDriver` of its own (a second helper process, the
+  same binary, overlay off), and the cases call `runWait` from `core/src/screen.ts` with
+  `() => driver.observe("dev.ocu.fixture", { quiet: true })` as the read, as MCP does.
+  `screen.ts` is imported after `t.core()`, so `driver.ts` loads with the runner's helper
+  binary. The press that starts the export is setup through the runner's own helper;
+  `t.during()` watches only the wait.
+- Cases: `wait{text}`, `wait{text, gone}`, `wait{ref, state:"enabled"}` (after checking
+  Continue is listed as disabled) and a 0.5 s timeout with nothing started. Each checks
+  the wait's last read, and the three met ones check that "export finished" reached the
+  event log after the wait began. All four are `background: true`: no read took focus
+  or moved the pointer.
+- Run alone (`bun tests/e2e/run.ts wait:`), 2026-12-14: 8 checks, 8 passed, 26.9 s with
+  10.2 s building; the met waits took 2.5 to 2.6 s each, the timeout 0.57 s.
+- The full suite, run once: 77 checks, 62 passed, 2 failed, 13 expected failures, 58.7 s.
+  The wait cases passed again. The two failures were tests that the user's input
+  overlapped: `type: the focused text field, no ref` (the pointer moved during a
+  147 ms accessibility action) and `key: return submits a text field` (87 user input
+  events during the test; the fixture never got the return). Neither touches the new
+  controls, and both passed in plan 04's runs; but the return may have reached another
+  app, so the suite was not run again. Run it once more on an idle Mac to confirm.
+
+**Remaining:**
+
+1. Run the bench task `finder-wait-file` (`core/bench/tasks.ts`, marked not yet run). It
+   drives the real Finder and spends model credits, so it needs the user's go-ahead: a
    file appears in a Finder folder about 6.5 s into the task, and the goal is to open it
    once it is there. Run it with `bun bench/run.ts smoke finder-wait-file` on this branch
    and on `master` the same day, two runs or more each, and record pass rate, planner
    calls and time here. Done when it passes with one `wait` instead of repeated
    observes. Check that `.txt` opens in TextEdit on the bench Mac (the verify step asks
    TextEdit).
-2. The fixture test, once plan 04's fixture app exists. The fixture needs a control
-   whose label or state changes a few seconds after a press (a "Start" button that
-   shows "Done" after 3 s, and a "Continue" button that is disabled until then). Test
-   `wait{text}`, `wait{text, gone}` and `wait{ref, state:"enabled"}` against it through
-   the real helper, and that no read raised the window.
 
 Then set the status to `done (<version or commit>)` and update both roadmap rows.
