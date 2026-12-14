@@ -180,6 +180,9 @@ describe("refs after a screen change", () => {
 
   test("a page that starts loading late after return is still waited for", async () => {
     // set_value changes the screen first; the wait after return must not take that for the page load.
+    // The page shows up 50 ms after return. The suite's 80 ms quiet time left 30 ms for a late timer, and a CI runner
+    // used it up once (the test took 136 ms and failed, then passed on a re-run).
+    waits.quietBrowser = 400;
     const f = new Fake("Safari浏览器", "Apple", [el("e3", "TextField", "智能搜索栏"), el("e4", "Text", "iPhone")], (a, f) => {
       if (a.action === "set_value") f.el("e3")!.value = a.text;
       if (a.action === "key") setTimeout(() => { f.window = "Example Domain"; f.els = [f.els[0], el("e9", "Text", "Example Domain")]; }, 50);
