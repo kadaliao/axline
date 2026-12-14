@@ -86,7 +86,7 @@ bun tests/e2e/run.ts press menu   # only the tests whose names contain one of th
 ```
 
 - It drives a real window, so the terminal needs Accessibility (as for `observe`) and the
-  screen must be unlocked. It takes about 40 seconds and takes focus now and then. Before
+  screen must be unlocked. It takes under a minute and takes focus now and then. Before
   each test it waits until the keyboard and mouse have been idle for 3 seconds, so text it
   types can't land in an app you have just switched to. It only acts on the fixture, and
   stops if another window covers it.
@@ -97,6 +97,9 @@ bun tests/e2e/run.ts press menu   # only the tests whose names contain one of th
   unexpected pass (`XPASS`) means a fix landed: remove the mark in `tests/e2e/cases.ts`.
 - It exits with 0 when nothing failed, 1 on a failure or an unexpected pass, and 2 when it
   couldn't run (no permission, a locked screen, a window over the fixture).
+- Tests of core code that reads through the helper (the `wait` cases) take the core's
+  own `MacDriver` from `t.core()`, on a helper process of its own, and run that code
+  inside `t.during()`, which watches it for focus and pointer changes like an action.
 - It isn't part of `bun test`, which has to run without permissions.
 
 ## Conventions

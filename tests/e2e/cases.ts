@@ -7,12 +7,25 @@
 // pointer alone (plan 06); an object there marks that check as an expected failure.
 import { rmSync } from "node:fs";
 import type { T } from "./run.ts";
+import type { Observation } from "../../core/src/driver.ts";
 
 export type Expect = string | RegExp;
 type Known = { plan?: string; why: string };
 export type Case = { name: string; tab?: "Table" | "Outline" | "Browser" | "Web"; xfail?: Known; background?: true | Known; run: (t: T) => Promise<void> };
 
 const SECRET = "hunter2-Zq9";  // typed into the password field; must never come back from the helper
+
+/**
+ * The core's wait code (core/src/screen.ts runWait) reading the fixture through the core's own MacDriver, with
+ * quiet reads as under MCP and the agent. Loaded after t.core(), which picks the helper binary driver.ts uses.
+ */
+async function core(t: T) {
+  const d = await t.core();
+  const screen = await import("../../core/src/screen.ts");
+  return { d, screen, read: () => d.observe("dev.ocu.fixture", { quiet: true }) };
+}
+const listed = (o: Observation | undefined, role: string, label: string) => o?.elements?.find((e) => e.role === role && e.label === label);
+const startExport = async (t: T) => t.step({ action: "press", ref: (await t.find("Button", "Start Export")).ref });
 
 const raises: Known = { plan: "06", why: "brings the app forward before acting (focusTarget)" };
 
@@ -275,6 +288,44 @@ export const cases: Case[] = [
     t.check(t.reply.ok, "open_app failed");
     await t.stopWatch();
     t.check(t.report.front_after === "fixture", `frontmost afterwards: ${t.report.front_after}`);
+  } },
+  // Waiting for a condition (plan 11). "Start Export" shows "Exporting…", then 2 s later "Export done" and
+  // enables Continue. The press is setup; the wait is what is watched, so `background` checks its reads.
+  // "export finished" among the events since the wait began shows the wait really waited for it.
+  { name: "wait: text that shows up after a slow step", background: true, run: async (t) => {
+    const { screen, read } = await core(t);
+    await startExport(t);
+    const w = await t.during({ action: "wait", text: "Export done" }, () => screen.runWait(read, { text: "Export done", timeout: 10 }));
+    t.check(w.met === true, "not met");
+    t.check(listed(w.obs, "Text", "Export done"), "met, but its last read doesn't list the text");
+    t.check(t.fresh().includes("export finished"), "met before the export finished");
+  } },
+  { name: "wait: gone, for text that goes away", background: true, run: async (t) => {
+    const { screen, read } = await core(t);
+    await startExport(t);
+    const w = await t.during({ action: "wait", text: "Exporting", gone: true }, () => screen.runWait(read, { text: "Exporting", gone: true, timeout: 10 }));
+    t.check(w.met === true, "not met");
+    t.check(!listed(w.obs, "Text", "Exporting…") && listed(w.obs, "Text", "Export done"), "met, but its last read still lists Exporting…");
+    t.check(t.fresh().includes("export finished"), "met before the export finished");
+  } },
+  { name: "wait: ref and state, a button that gets enabled", background: true, run: async (t) => {
+    const { d, screen, read } = await core(t);
+    const before = await d.observe("dev.ocu.fixture", { quiet: true });
+    const c = listed(before, "Button", "Continue");
+    t.check(c?.state?.includes("disabled"), `Continue isn't listed as disabled before the export: ${JSON.stringify(c)}`);
+    await startExport(t);
+    const w = await t.during({ action: "wait", ref: c!.ref, state: "enabled" }, () => screen.runWait(read, { ref: c!.ref, state: "enabled", timeout: 10 }, before));
+    t.check(w.met === true, "not met");
+    const now = w.obs?.elements.find((e: { ref: string }) => e.ref === c!.ref);
+    t.check(now && !now.state?.includes("disabled"), `met, but Continue reads ${JSON.stringify(now)}`);
+    t.check(t.fresh().includes("export finished"), "met before the export finished");
+  } },
+  { name: "wait: timeout, when nothing comes", background: true, run: async (t) => {
+    const { screen, read } = await core(t);
+    const w = await t.during({ action: "wait", text: "Export done", timeout: 0.5 }, () => screen.runWait(read, { text: "Export done", timeout: 0.5 }));
+    t.check(w.met === false && w.note === screen.NOT_MET, "met, or no note saying the steps before it ran");
+    t.check(w.waited_ms >= 450 && w.waited_ms < 1500, `waited ${w.waited_ms} ms for a 0.5 s timeout`);
+    t.check(listed(w.obs, "Text", "export: idle"), "the last read isn't the idle fixture");
   } },
   { name: "screenshot: the fixture's window", run: async (t) => {
     const r = await t.raw({ cmd: "screenshot", max: 800 });

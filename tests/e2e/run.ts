@@ -86,6 +86,7 @@ export class T {
   watching = false;
   logAt = 0;
   last?: Obs;
+  drivers: { close(): void }[] = [];
   constructor(readonly helper: Lines, readonly fixture: Lines) {}
 
   /** A quiet read (no raising, no glow), so reading doesn't disturb what the test measures. */
@@ -133,6 +134,30 @@ export class T {
     this.action = action;
     this.reply = await this.raw({ cmd: "act", ...action });
     return this.reply;
+  }
+  /** Core code under test that drives the helper itself (a wait), watched like act; `action` labels it. */
+  async during(action: object, run: () => Promise<any>): Promise<any> {
+    await this.fixture.call({ cmd: "watch", helper: this.helper.proc.pid });
+    this.watching = true;
+    this.logAt = logLines().length;
+    this.action = action;
+    const r = await run();
+    const { obs: _, ...shown } = r ?? {};  // a wait's last read: the whole screen, too long for the report
+    this.reply = shown;
+    return r;
+  }
+  /**
+   * The core's own MacDriver (core/src/driver.ts), on a helper process of its own, for tests of core code that
+   * reads through one: the code then runs as it does under MCP and the agent, instead of being copied here.
+   * Same helper binary and overlay setting as the runner's; closed when the test ends. Its refs are its own.
+   */
+  async core() {
+    process.env.OCU_MAC_BIN = helperBin;  // read once, when driver.ts first loads
+    if (!overlay) process.env.OCU_OVERLAY = "0";
+    const { MacDriver } = await import("../../core/src/driver.ts");
+    const d = new MacDriver();
+    this.drivers.push(d);
+    return d;
   }
   async stopWatch() {
     if (!this.watching) return;
@@ -238,10 +263,11 @@ async function runOne(c: Case, helper: Lines, fixture: Lines): Promise<Row[]> {
     err = pointerLeft(t.report);
     if (err && restores(t)) { raced = true; err = undefined; }
   } catch (e) {
-    if (e instanceof Stop) throw e;
+    if (e instanceof Stop) { for (const d of t.drivers) d.close(); throw e; }
     err = (e as Error).message;
     await t.stopWatch().catch(() => {});
   }
+  for (const d of t.drivers) d.close();
   const ms = Math.round(performance.now() - t0);
   const detail = [err, t.reply && `helper replied ${JSON.stringify(t.reply)}`,
     err && t.fresh().length ? `fixture events: ${JSON.stringify(t.fresh())}` : undefined].filter(Boolean).join("\n         ");

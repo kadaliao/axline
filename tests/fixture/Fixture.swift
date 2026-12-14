@@ -99,6 +99,9 @@ final class Handler: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSTableV
   var sheetField: NSTextField?
   var alertUp = false
   var pageLoaded: [() -> Void] = []
+  var exportLabel: NSTextField!
+  var continueButton: NSButton!
+  var exportRun = 0  // bumped by every start and by reset, so a reset cancels a pending finish
 
   // Buttons and the like.
   @objc func pressed(_ b: NSButton) { emit("button \(b.title) pressed") }
@@ -248,6 +251,24 @@ final class Handler: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSTableV
     popover.show(relativeTo: b.bounds, of: b, preferredEdge: .maxY)
   }
   @objc func popoverPressed(_ b: NSButton) { emit("popover button pressed") }
+
+  /// A slow step, for wait (plan 11): "Exporting…" while it runs, then "Export done" and Continue enabled.
+  /// Settling after the press would stop at the first change ("Exporting…"); the rest needs a wait. 2 s leaves
+  /// the wait something to wait for after the runner's setup (a few hundred ms) and keeps the suite quick.
+  static let exportDelay = 2.0
+  @objc func startExport(_ b: NSButton) {
+    exportRun += 1
+    let run = exportRun
+    exportLabel.stringValue = "Exporting…"
+    continueButton.isEnabled = false
+    emit("export started")
+    DispatchQueue.main.asyncAfter(deadline: .now() + Handler.exportDelay) { [self] in
+      guard run == exportRun else { return }
+      exportLabel.stringValue = "Export done"
+      continueButton.isEnabled = true
+      emit("export finished")
+    }
+  }
   @objc func closePopover(_ b: NSButton) { popover.performClose(nil); emit("popover closed") }
 
   /// Put every control back to its starting state, close whatever is open, and show `tab`.
@@ -268,6 +289,9 @@ final class Handler: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSTableV
     secure.stringValue = ""
     textView.string = ""
     markItem.state = .off
+    exportRun += 1
+    exportLabel.stringValue = "export: idle"
+    continueButton.isEnabled = false
     table.deselectAll(nil)
     table.scrollRowToVisible(0)
     scrollDebounce?.cancel()
@@ -383,6 +407,15 @@ func buildWindow() {
   for t in ["Context One", "Context Two"] { h.contextMenu.addItem(withTitle: t, action: #selector(Handler.context(_:)), keyEquivalent: "").target = h }
   ctx.menu = h.contextMenu
   v.addSubview(ctx)
+
+  // The slow step (startExport). Plain push buttons: AXPress reaches them, so no fallback click is ever sent.
+  v.addSubview(button("Start Export", NSRect(x: 16, y: 456, width: 120, height: 30), #selector(Handler.startExport(_:))))
+  h.continueButton = button("Continue", NSRect(x: 140, y: 456, width: 100, height: 30), #selector(Handler.pressed(_:)))
+  h.continueButton.isEnabled = false
+  v.addSubview(h.continueButton)
+  h.exportLabel = NSTextField(labelWithString: "export: idle")
+  h.exportLabel.frame = NSRect(x: 20, y: 494, width: 300, height: 20)
+  v.addSubview(h.exportLabel)
 
   // Popover content.
   let pv = Flipped(frame: NSRect(x: 0, y: 0, width: 220, height: 110))
