@@ -236,11 +236,14 @@ from the release path to the checkout replaced the path in all three. The client
 the server with `AXLINE_MAC_BIN=/bin/cat`, so no helper ran. Cursor, Claude Desktop and
 Gemini CLI were checked only by the files setup wrote.
 
+**Checked after pushing** (2026-12-14): `npx skills@1.11.0 add kadaliao/axline --skill axline
+-a claude-code -a opencode` from GitHub, into a scratch project, installed the same
+`SKILL.md` as the repository's (`.agents/skills/axline`, linked for Claude Code); and
+`axline doctor` from a checkout printed its `binary:` line.
+
 **What remains.**
 
 - An agent with the skill and the MCP server completes the Calculator task from the
   README. Needs the desktop.
-- `npx skills add kadaliao/axline --skill axline` from GitHub works once this is pushed;
-  only the local path was tried.
 - opencode 2.x: not installed here, so `mcp.servers` was checked only against 2.5.1's
   source, and Code Mode (the `codemode` note) and `pool` are untried. Setup sets neither.
