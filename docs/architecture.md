@@ -72,6 +72,7 @@ echoes it.
 | `{"id":2,"cmd":"observe","app":"Calculator","quiet":false}` | An observation: `{app, window, window_id, sheet?, elements:[{ref, role, label, value?, state?, f?}], others?, error?}` |
 | `{"id":3,"cmd":"act","action":"press","ref":"e4"}` | `{ok?, error?, target?, via?, note?}` |
 | `{"id":4,"cmd":"screenshot","max":1280}` | `{path, x, y, w, h, px_w, px_h}` or `{error}` |
+| `{"id":5,"cmd":"check_shortcut","key":"ctrl+cmd+q"}` or `"path":["Apple","Lock Screen"]` | `{refused}`, `{ok}` or `{error}`: whether `key` or `menu` would refuse it. Sends and presses nothing |
 
 - `app` is optional and matches the localized name, bundle name or bundle id of a running
   app. `quiet` is a repeat read while waiting for the screen to settle: it neither raises
@@ -91,6 +92,10 @@ The helper also:
 - reads several attributes per element in one call, and sets a 1 s timeout per
   accessibility call so a hung app can't block for long;
 - refuses every action while the screen is locked;
+- holds every [refusal](concepts.md#refusals) (password fields, system shortcuts and
+  menu items, denied apps), so they apply to any client of the protocol, not only to the
+  core; it never sends a password field's value, which it drops in the same read that
+  finds the field;
 - removes `ELECTRON_RUN_AS_NODE` from its environment, so Electron apps it opens don't
   start as plain Node and quit when the host itself is an Electron app;
 - draws the overlay alongside actions, without holding them up.

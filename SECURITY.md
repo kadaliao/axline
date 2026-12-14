@@ -12,6 +12,10 @@ security problem is anything that makes it act, read or send more than it should
 
 - axline acting while the screen is locked, or on an app or window other than the one it
   was asked to use.
+- A password field's text, or its length, in anything axline returns, logs or stores; or
+  a way around one of its [refusals](docs/concepts.md#refusals): typing into a password
+  field without its ref, a refused shortcut or menu item that goes through without
+  `AXLINE_ALLOW_SYSTEM_KEYS=1`, or an app in `AXLINE_DENY_APPS` that gets read or used.
 - Screen content, screenshots, model keys or the environment the MCP server borrows from
   your login shell going anywhere other than the model endpoints you configured, or being
   written to disk or logs where it shouldn't be.
@@ -53,6 +57,7 @@ axline 以你的权限操作你的 Mac：读取屏幕内容、发送输入，还
 ### 哪些问题请私下报告
 
 - 屏幕锁定时 axline 还在操作，或者操作了别人没让它用的应用或窗口。
+- axline 返回、记录或保存的任何内容里出现了密码框的文字或它的长度；或者有办法绕过它的[拒绝](docs/concepts.zh-CN.md#拒绝的操作)：不带 ref 往密码框里输入，没设 `AXLINE_ALLOW_SYSTEM_KEYS=1` 却发出了被拒绝的快捷键或菜单项，或者读取、操作了 `AXLINE_DENY_APPS` 里的应用。
 - 屏幕内容、截图、模型 key，或者 MCP 服务从登录 shell 借来的环境变量，被发到了你配置的模型接口以外的地方，或者被写进了不该写的磁盘文件或日志。
 - `axline doctor`、日志或报错里打印出了 key 的值。
 - 别的程序不用自己启动 `axline-mac`，就能借 axline 操控它。

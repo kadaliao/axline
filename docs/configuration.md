@@ -17,6 +17,7 @@ your login shell (see [MCP setup](mcp.md#model-keys-under-gui-apps)).
 - [Vision models](#vision-models)
 - [Action cache](#action-cache)
 - [Helper and MCP server](#helper-and-mcp-server)
+- [Safety](#safety)
 - [Install and debugging](#install-and-debugging)
 
 ## Planner
@@ -99,6 +100,16 @@ keys you have, and prints the exports for the first one that answers.
 | `AXLINE_MAC_BIN` | next to `axline`, else `mac/.build/release/axline-mac` | Path to the `axline-mac` helper |
 | `AXLINE_CALL_TIMEOUT_MS` | `20000` | How long to wait for the helper to answer one request |
 | `AXLINE_SHELL_ENV` | on | `0` stops the MCP server from borrowing keys from your login shell |
+
+## Safety
+
+Read by the helper when it starts, so restart the MCP host or the command after changing
+them. See [refusals](concepts.md#refusals) for what axline refuses by itself.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `AXLINE_DENY_APPS` | – | Apps axline must never read or use, comma-separated: names as in the Dock or bundle ids, matched whole, ignoring case. For example `1Password,Keychain Access,com.apple.Passwords` |
+| `AXLINE_ALLOW_SYSTEM_KEYS` | off | `1` lets `key` and `menu` send the shortcuts and menu items that lock the screen, log out, open Force Quit, empty the Trash, sleep, restart or shut down. Set it only for a task that needs exactly that |
 
 ## Install and debugging
 

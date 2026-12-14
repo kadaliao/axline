@@ -93,6 +93,12 @@ MCP 工具名（`observe`、`act`……）和屏幕格式都没变。
 | `no app named …` | macOS 按这个名字找不到应用 | 用应用在「应用程序」文件夹里的名字 |
 | `not clicked: … is at its position` | 这个元素需要真实点击，但它被别的窗口、表单、弹出框或菜单挡住了，或者滚出了可见区域。什么也没发送 | 关掉或回应挡住它的东西，或者把元素滚动到可见处，再重新 observe |
 | `press failed (accessibility error …), but it may still have reached the app` | 应用对按下操作回了一个错误，但这个错误说明不了它有没有执行，所以没有改用点击 | 先 observe 再决定要不要重试，免得按两次 |
+| `refused: keyboard focus is in a password field` | 密码框有焦点时，发了不带 `ref` 的 `type`。什么也没输入 | 传密码框的 ref，或者先按一下你真正要输入的那个输入框 |
+| `refused: … locks the screen`（或退出登录、打开“强制退出”窗口、清倒废纸篓） | 系统快捷键、带这种快捷键的菜单项，或苹果菜单里的睡眠、重新启动、关机、锁定屏幕、退出登录。什么也没发送 | 换个办法达到目的。确实需要的话，设置 `AXLINE_ALLOW_SYSTEM_KEYS=1`（[配置](configuration.zh-CN.md#安全)） |
+| `refused: … is on the user's list of apps axline must not use` | 这个应用在 `AXLINE_DENY_APPS` 里。什么也没读取、没发送 | 如果要让 axline 用它，从列表里去掉 |
+| `refused: … is a system process` / `… runs only in the background` | 从不操作 `loginwindow` 和 `WindowServer`；没有程序坞图标的应用不能被观察 | 换一个有程序坞图标的应用 |
+| `unknown modifier "…"` | 组合键里有 `cmd`、`shift`、`option`（`alt`）、`ctrl` 以外的修饰键名。什么也没发送 | 只用这几个名字 |
+| `… quit: it is no longer running` | 通过 MCP 使用时，正在操作的应用退出了（比如按了 `cmd+q`）；下面给的是现在最前面的应用 | observe 接下来要用的应用 |
 
 ## 已知限制
 

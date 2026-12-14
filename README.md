@@ -172,6 +172,19 @@ acts, and every action is refused while the screen is locked.
 - **What stays local can still be private.** `observe` output, screenshots, benchmark
   results and the action cache (`~/.cache/axline/actions.json`) contain what was on your
   screen. Check them before you paste them into an issue.
+- **Password fields are never read.** They are listed as `SecureTextField`, without
+  their text or its length, and text goes into one only when the caller names it by its
+  ref. What the built-in agent types into one is blanked in its logs and never cached.
+- **Some things are refused.** The shortcuts and menu items that lock the screen, log
+  out, open Force Quit, empty the Trash, sleep, restart or shut down are refused unless
+  you set `AXLINE_ALLOW_SYSTEM_KEYS=1`. `cmd+q` is allowed. See
+  [refusals](docs/concepts.md#refusals).
+- **Keep it out of sensitive apps.** List the apps axline must never read or use, such as
+  your password manager and banking apps, in `AXLINE_DENY_APPS`:
+
+  ```sh
+  export AXLINE_DENY_APPS="1Password,Keychain Access,com.apple.Passwords"
+  ```
 
 ## Documentation
 

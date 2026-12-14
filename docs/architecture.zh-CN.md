@@ -67,6 +67,7 @@ flowchart LR
 | `{"id":2,"cmd":"observe","app":"Calculator","quiet":false}` | 一次观察：`{app, window, window_id, sheet?, elements:[{ref, role, label, value?, state?, f?}], others?, error?}` |
 | `{"id":3,"cmd":"act","action":"press","ref":"e4"}` | `{ok?, error?, target?, via?, note?}` |
 | `{"id":4,"cmd":"screenshot","max":1280}` | `{path, x, y, w, h, px_w, px_h}` 或 `{error}` |
+| `{"id":5,"cmd":"check_shortcut","key":"ctrl+cmd+q"}` 或 `"path":["Apple","Lock Screen"]` | `{refused}`、`{ok}` 或 `{error}`：`key` 或 `menu` 会不会拒绝它。什么也不发送、不按 |
 
 - `app` 可选，匹配正在运行的应用的本地化名称、bundle 名称或 bundle id。`quiet` 表示等屏幕稳定时的重复读取：既不把窗口提到前面，也不重画光晕。
 - `act` 接受一个[操作](concepts.zh-CN.md#操作)的字段。`find_text` 用的字段是 `query`。`via` 说明这个操作是怎么送达的（辅助功能、键盘、点击）。
@@ -77,6 +78,7 @@ helper 还会：
 
 - 一次调用读出一个元素的多个属性，并给每次辅助功能调用设 1 秒超时，这样卡住的应用拖不了多久；
 - 屏幕锁着时拒绝所有操作；
+- 负责所有[拒绝](concepts.zh-CN.md#拒绝的操作)（密码框、系统快捷键和菜单项、用户禁止的应用），所以它们对协议的任何客户端都有效，不只是 core；它从不发送密码框的值，在找到密码框的同一次读取里就把值丢掉；
 - 从自己的环境变量里去掉 `ELECTRON_RUN_AS_NODE`。否则宿主本身是 Electron 应用时，它打开的 Electron 应用会当成普通 Node 启动，然后马上退出；
 - 和操作同时画覆盖层，不拖慢操作。
 

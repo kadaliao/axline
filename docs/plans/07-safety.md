@@ -174,3 +174,42 @@ Apache-2.0), read on 2026-12-14:
   decision allows them with `AXLINE_ALLOW_SYSTEM_KEYS=1`.
 - `SECURITY.md`, configuration, concepts and README safety text are updated in both
   languages, with changelog entries.
+
+## Outcome
+
+Everything lives in the helper (`mac/Sources/axline-mac/main.swift`), which serves the
+CLI agent, the MCP server and any other client of its protocol: a check only in the
+core could be bypassed. The core adds what only it can see: the prompts, the quit line,
+and the agent's logs and cache.
+
+- **Password fields.** Role or subrole `AXSecureTextField`, listed as `SecureTextField`
+  with `[filled]` when they hold text (without it, typing into one changed nothing on the
+  list and the change reply said "did not change: don't repeat it"). The value is read
+  in the same call as the role and dropped in `Node`; `innerText` and `findText` skip it.
+  `type` without a ref is refused while one has focus, also right before the keyboard
+  path; with a ref it goes by the keyboard only, and is refused if the field didn't take
+  focus (the password would land in the field next to it). `SecureTextField` joined the
+  agent's `NO_PROOF` roles, where the field was as a `TextField` before.
+- **Apps.** `AXLINE_DENY_APPS` and the `loginwindow` / `WindowServer` list, checked in
+  `observe`, `screenshot`, `open_app` and `open_url` (before launching), on input with no
+  app observed, and for `click_at` and `scroll` at the point's app. An app without a
+  Dock icon gets "runs only in the background" instead of "app not running". No error
+  code yet: plan 09 hasn't happened.
+- **Shortcuts and menus.** As planned, plus `press{ref}` on an open menu's item,
+  `click_at` on one, and the Apple menu's items after Force Quit (Sleep, Restart, Shut
+  Down and their no-confirmation alternates, Lock Screen, Log Out), which have no
+  shortcut to compare. `check_shortcut` returns the decision without acting; the suite
+  asks it before sending any refused combination.
+- **Quitting.** `cmd+q` stays allowed; MCP replies start with `<app> quit: it is no
+  longer running` when the caller's app went (`readFollowing`, `quitLine`).
+- **Redaction.** `redactStep` blanks what a step types into a password field; the agent
+  uses it for its log, step log and history, and doesn't cache such a run (the cache
+  would have kept a templated copy of the password).
+- **Prompts.** +245 characters in the MCP instructions, +27 in the `act` description,
+  +240 in the planner prompt: the same two sentences (password fields; `refused:`).
+
+Not done: the real Apple menu in Chinese (it follows the system language, which wasn't
+changed; the fixture's Chinese-titled stand-in covers title independence). `key` is
+not refused while a password field has focus, so single-key presses can still type into
+one. Built-in denial of Keychain Access and Passwords: left to the user's list, as
+planned.

@@ -154,6 +154,15 @@ axline 用你的权限操作你真实的桌面。光标覆盖层会显示它在�
   并且只在你信任的应用里用。
 - **留在本地的东西也可能是隐私。** `observe` 的输出、截图、基准测试结果和动作缓存
   （`~/.cache/axline/actions.json`）里都有你屏幕上的内容。贴进 issue 之前先检查一遍。
+- **从不读取密码框。** 密码框列为 `SecureTextField`，不带内容，也不带长度；只有调用方用 ref 指名时才会往里输入。
+  内置 agent 往密码框里输入的内容，在它的日志里会被抹掉，也从不进动作缓存。
+- **有些操作会被拒绝。** 锁屏、退出登录、打开“强制退出”、清倒废纸篓、睡眠、重新启动和关机的快捷键和菜单项都会被拒绝，
+  除非你设置了 `AXLINE_ALLOW_SYSTEM_KEYS=1`。`cmd+q` 允许。见[拒绝的操作](docs/concepts.zh-CN.md#拒绝的操作)。
+- **别让它碰敏感应用。** 把 axline 绝不能读取、绝不能操作的应用（比如密码管理器和银行应用）写进 `AXLINE_DENY_APPS`：
+
+  ```sh
+  export AXLINE_DENY_APPS="1Password,Keychain Access,com.apple.Passwords"
+  ```
 
 ## 文档
 
