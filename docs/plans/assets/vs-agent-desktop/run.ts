@@ -11,7 +11,8 @@ process.env.OCU_MAC_BIN = `${process.env.HOME}/.local/share/ocu/ocu-mac`;
 process.env.OCU_OVERLAY = "0";
 const { MacDriver, render } = await import(`${REPO}core/src/driver.ts`);
 
-const noKeys = { DEEPSEEK_API_KEY: "", OCU_API_KEY: "", STEPFUN_API_KEY: "", OCU_VISION_API_KEY: "", OCU_SHELL_ENV: "0" };
+const noKeys = { DEEPSEEK_API_KEY: "", OCU_API_KEY: "", STEPFUN_API_KEY: "", OCU_VISION_API_KEY: "", OCU_SHELL_ENV: "0",
+  AXLINE_API_KEY: "", AXLINE_VISION_API_KEY: "" };  // since the rename the AXLINE_ names win over OCU_ ones
 const servers = {
   ocu: { command: `${process.env.HOME}/.local/share/ocu/ocu`, args: ["mcp"], env: noKeys },
   "agent-desktop": { command: process.env.AD_BIN ?? "agent-desktop", args: ["mcp"] },

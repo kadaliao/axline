@@ -1,4 +1,4 @@
-<h1 align="center">open-computer-use</h1>
+<h1 align="center">axline</h1>
 
 <p align="center">
   快速、以辅助功能为先的 macOS computer use。<br>
@@ -10,14 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kadaliao/open-computer-use/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/kadaliao/open-computer-use"></a>
+  <a href="https://github.com/kadaliao/axline/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/kadaliao/axline"></a>
   <img alt="macOS 13 或更高" src="https://img.shields.io/badge/macOS-13%2B-blue">
-  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/kadaliao/open-computer-use"></a>
+  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/kadaliao/axline"></a>
 </p>
 
 ---
 
-open-computer-use（`ocu`）读取 Mac 应用的辅助功能树（accessibility tree），把它变成几行简短的文字交给模型。
+axline 读取 Mac 应用的辅助功能树（accessibility tree），把它变成几行简短的文字交给模型。
 每个元素一行，每行带一个 ref，模型拿 ref 就能操作这个元素：
 
     app: 文本编辑 | window: 未命名
@@ -28,8 +28,8 @@ open-computer-use（`ocu`）读取 Mac 应用的辅助功能树（accessibility 
 模型直接按 `e112`，不用去猜像素坐标；每次回复都会告诉它屏幕上变了什么。有两种用法：
 
 - **作为 MCP 服务**，接到你正在用的 agent 上（Claude Code、Codex、opencode、Cursor、
-  Claude Desktop、DeepSeek Harness……）。思考由你的 agent 来做，ocu 自己不需要模型 key。
-- **作为独立 agent**：`ocu run "<目标>"` 用任意兼容 OpenAI 接口的模型来规划（默认 DeepSeek）。
+  Claude Desktop、DeepSeek Harness……）。思考由你的 agent 来做，axline 自己不需要模型 key。
+- **作为独立 agent**：`axline run "<目标>"` 用任意兼容 OpenAI 接口的模型来规划（默认 DeepSeek）。
 
 ## 亮点
 
@@ -37,11 +37,11 @@ open-computer-use（`ocu`）读取 Mac 应用的辅助功能树（accessibility 
   对纯文本模型来说很省，操作也能准确落到元素上。
 - **回复会说明变了什么。** 每次操作后，回复要么是 `did not change`，要么只列出变化的那几行，
   要么在弹出新窗口或对话框时给出整屏。调用方不需要再单独看一次。
-- **批量操作。** 一次调用里可以放好几步；在会改变屏幕的步骤之间，ocu 会等屏幕稳定。
+- **批量操作。** 一次调用里可以放好几步；在会改变屏幕的步骤之间，axline 会等屏幕稳定。
   Claude Code 在计算器里算 789 × 36，用批量 4 轮、19 秒；不用批量要 11 轮、45 秒。
 - **快。** helper 里一次按下约 3 ms，读一个窗口 25–90 ms。内置 agent 22 个基准任务全部通过，
   每个任务约 4 秒、2 次规划模型调用（[基准测试](docs/benchmarks.zh-CN.md)）。
-- **比返回 JSON 树的工具省调用、省 token。** 同一个模型跑同样的四个任务，ocu 0.7.0 用了 84 秒、
+- **比返回 JSON 树的工具省调用、省 token。** 同一个模型跑同样的四个任务，0.7.0 版（那时还叫 ocu）用了 84 秒、
   29 次工具调用、27 万输入 token；agent-desktop 1.3.1 用了 173 秒、73 次调用、214.5 万 token。
   两边 8 次都通过（[对比](docs/benchmarks.zh-CN.md#和-agent-desktop-对比)）。
 - **截图兜底。** 对画布类应用、游戏和部分 Electron 应用，视觉模型可以定位并点击辅助功能树里没有的东西。
@@ -53,54 +53,57 @@ open-computer-use（`ocu`）读取 Mac 应用的辅助功能树（accessibility 
 
 - macOS 13 或更高。发布版只支持 Apple 芯片；Intel Mac 请[从源码构建](#从源码构建)。
   日常测试在 macOS 26 上进行。
-- 运行 ocu 的那个应用需要**辅助功能**权限：你的终端，或者承载 MCP 服务的 GUI 应用。
+- 运行 axline 的那个应用需要**辅助功能**权限：你的终端，或者承载 MCP 服务的 GUI 应用。
 - 只有截图和视觉兜底需要**屏幕录制**权限。
-- 只有 `ocu run` 和可选的视觉工具需要模型 key，见[配置](docs/configuration.zh-CN.md)。
+- 只有 `axline run` 和可选的视觉工具需要模型 key，见[配置](docs/configuration.zh-CN.md)。
 
 ## 安装
 
 用 Homebrew：
 
 ```sh
-brew install kadaliao/tap/ocu
+brew install kadaliao/tap/axline
 ```
 
-Homebrew 装的那份在 `/opt/homebrew/opt/ocu/bin/ocu`，MCP 的 command 就填这个路径。
+Homebrew 装的那份在 `/opt/homebrew/opt/axline/bin/axline`，MCP 的 command 就填这个路径。
 或者用发布包：
 
 ```sh
-gh release download -R kadaliao/open-computer-use -p '*-macos-arm64.tar.gz'
-tar xzf ocu-*-macos-arm64.tar.gz
-sh ocu-*-macos-arm64/install.sh
+gh release download -R kadaliao/axline -p '*-macos-arm64.tar.gz'
+tar xzf axline-*-macos-arm64.tar.gz
+sh axline-*-macos-arm64/install.sh
 ```
 
-没有装 GitHub CLI 的话，从[最新版本](https://github.com/kadaliao/open-computer-use/releases/latest)页面下载压缩包。
-安装脚本会把 `ocu` 和它的 helper 放进 `~/.local/share/ocu`（可以用 `OCU_HOME` 改），
-并创建链接 `~/.local/bin/ocu`。确认 `~/.local/bin` 在你的 `PATH` 里。
+没有装 GitHub CLI 的话，从[最新版本](https://github.com/kadaliao/axline/releases/latest)页面下载压缩包。
+安装脚本会把 `axline` 和它的 helper 放进 `~/.local/share/axline`（可以用 `AXLINE_HOME` 改），
+并创建链接 `~/.local/bin/axline`。确认 `~/.local/bin` 在你的 `PATH` 里。
+
+> axline 原名 open-computer-use（命令 `ocu`）。旧的命令、路径和 `OCU_*` 变量都还能用，
+> 见[从 ocu 迁移](docs/troubleshooting.zh-CN.md#从-ocu-迁移到-axline)。
 
 ## 快速上手
 
 先检查权限和 key，再看一个应用：
 
 ```sh
-ocu doctor              # 检查权限，以及哪些模型 key 能用
-ocu observe Calculator  # 列出计算器的元素，每行一个
+axline doctor              # 检查权限，以及哪些模型 key 能用
+axline observe Calculator  # 列出计算器的元素，每行一个
 ```
 
 **在你的 agent 里用。** 注册 MCP 服务，比如在 Claude Code 里：
 
 ```sh
-claude mcp add ocu -- ~/.local/share/ocu/ocu mcp
+claude mcp add axline -- ~/.local/share/axline/axline mcp
 ```
 
-然后对 agent 说类似这样的话：*"用 ocu 在计算器里算 789 × 36。"*
+然后对 agent 说类似这样的话：*"用 axline 在计算器里算 789 × 36。"*
 Codex、opencode、Cursor、Claude Desktop 和 DeepSeek Harness 的接法见 [MCP 接入](docs/mcp.zh-CN.md)。
 
-**或者让 ocu 自己干：**
+**或者让 axline 自己干：**
 
 ```sh
 export DEEPSEEK_API_KEY=...
-ocu run "新建一条备忘录写 hello"
+axline run "新建一条备忘录写 hello"
 ```
 
 ## 工作原理
@@ -108,36 +111,36 @@ ocu run "新建一条备忘录写 hello"
 ```mermaid
 flowchart LR
   agent["你的 agent<br/>（Claude Code、Codex、Cursor……）"] -- "MCP，走 stdio" --> core
-  run["ocu run #quot;目标#quot;"] --> core
-  core["core（TypeScript）<br/>observe / act、等屏幕稳定、变化列表、<br/>内置 agent、动作缓存"] -- "JSON 行，走 stdio" --> helper["ocu-mac（Swift）"]
+  run["axline run #quot;目标#quot;"] --> core
+  core["core（TypeScript）<br/>observe / act、等屏幕稳定、变化列表、<br/>内置 agent、动作缓存"] -- "JSON 行，走 stdio" --> helper["axline-mac（Swift）"]
   helper -- "辅助功能 API、输入事件" --> apps["Mac 应用"]
   core -. "可选" .-> models[("规划模型、Jev、<br/>视觉模型")]
 ```
 
-`ocu-mac` 负责读取辅助功能树、发送输入，并画一层覆盖层，显示它在哪里操作。
+`axline-mac` 负责读取辅助功能树、发送输入，并画一层覆盖层，显示它在哪里操作。
 core 把读到的内容转成文字，每次操作后等屏幕稳定，算出变了什么，并运行内置 agent。
 细节见[架构](docs/architecture.zh-CN.md)。
 
 | 命令 | 作用 |
 | --- | --- |
-| `ocu doctor` | 先打印版本那一行，再检查权限，以及规划模型、Jev 和视觉模型的 key 哪些能用 |
-| `ocu observe [app]` | 打印一个应用的元素（不指定时读最前面的应用） |
-| `ocu mcp` | 通过 stdio 运行 MCP 服务 |
-| `ocu run "<goal>" [--no-cache]` | 让内置 agent 完成一个目标 |
-| `ocu cache [clear]` | 列出或清空动作缓存 |
-| `ocu --version` | 打印版本号、架构和 helper 路径（也可以写 `ocu version`） |
+| `axline doctor` | 先打印版本那一行，再检查权限，以及规划模型、Jev 和视觉模型的 key 哪些能用 |
+| `axline observe [app]` | 打印一个应用的元素（不指定时读最前面的应用） |
+| `axline mcp` | 通过 stdio 运行 MCP 服务 |
+| `axline run "<goal>" [--no-cache]` | 让内置 agent 完成一个目标 |
+| `axline cache [clear]` | 列出或清空动作缓存 |
+| `axline --version` | 打印版本号、架构和 helper 路径（也可以写 `axline version`） |
 
 ## 安全与隐私
 
-ocu 用你的权限操作你真实的桌面。光标覆盖层会显示它在哪里操作；屏幕锁定时，所有操作都会被拒绝。
+axline 用你的权限操作你真实的桌面。光标覆盖层会显示它在哪里操作；屏幕锁定时，所有操作都会被拒绝。
 
-- **哪些内容会离开你的 Mac。** `ocu run` 时，屏幕文字会发给你配置的模型：规划模型，
+- **哪些内容会离开你的 Mac。** `axline run` 时，屏幕文字会发给你配置的模型：规划模型，
   以及设置了的话 Jev 或快速模型。截图只在用到截图兜底时才发给视觉模型。
   用 MCP 时，你的 agent 看到的内容发往哪里，由你的 agent 决定。
-- **屏幕上的文字可能误导模型。** 网页或消息里可能藏着指令。只把你愿意在旁边看着的任务交给 ocu，
+- **屏幕上的文字可能误导模型。** 网页或消息里可能藏着指令。只把你愿意在旁边看着的任务交给 axline，
   并且只在你信任的应用里用。
 - **留在本地的东西也可能是隐私。** `observe` 的输出、截图、基准测试结果和动作缓存
-  （`~/.cache/ocu/actions.json`）里都有你屏幕上的内容。贴进 issue 之前先检查一遍。
+  （`~/.cache/axline/actions.json`）里都有你屏幕上的内容。贴进 issue 之前先检查一遍。
 
 ## 文档
 
@@ -145,12 +148,12 @@ ocu 用你的权限操作你真实的桌面。光标覆盖层会显示它在哪�
 | --- | --- |
 | [概念](docs/concepts.zh-CN.md) | 屏幕格式、ref、操作、变化回复、批量操作 |
 | [MCP 接入](docs/mcp.zh-CN.md) | 接入 Claude Code、Codex、opencode、Cursor、Claude Desktop 和 DeepSeek Harness，以及工具参考 |
-| [内置 agent](docs/agent.zh-CN.md) | `ocu run`：模型、批量、本地完成检查、动作缓存 |
+| [内置 agent](docs/agent.zh-CN.md) | `axline run`：模型、批量、本地完成检查、动作缓存 |
 | [配置](docs/configuration.zh-CN.md) | 所有环境变量，以及规划和视觉模型的选择 |
 | [故障排查](docs/troubleshooting.zh-CN.md) | 权限、常见错误、已知限制 |
 | [架构](docs/architecture.zh-CN.md) | helper 和 core 怎么配合，以及 helper 协议 |
 | [基准测试](docs/benchmarks.zh-CN.md) | 怎么测、每个版本的数据，以及和 agent-desktop 的对比 |
-| [路线图](docs/roadmap.zh-CN.md) | ocu 接下来往哪走，以及每项工作的计划 |
+| [路线图](docs/roadmap.zh-CN.md) | axline 接下来往哪走，以及每项工作的计划 |
 | [参与贡献](CONTRIBUTING.zh-CN.md) | 开发环境、测试、约定 |
 | [更新日志](CHANGELOG.zh-CN.md) | 每个版本改了什么 |
 | [安全](SECURITY.md) | 报告漏洞 |
@@ -160,15 +163,15 @@ ocu 用你的权限操作你真实的桌面。光标覆盖层会显示它在哪�
 需要 Xcode 命令行工具（Swift 5.9 或更高）和 [Bun](https://bun.sh)。
 
 ```sh
-git clone https://github.com/kadaliao/open-computer-use.git
-cd open-computer-use
+git clone https://github.com/kadaliao/axline.git
+cd axline
 (cd mac && swift build -c release)
 (cd core && bun install)
 bun core/src/cli.ts doctor
 ```
 
-在源码目录里，`bun core/src/cli.ts` 接受和 `ocu` 一样的命令。把这份源码注册成 MCP 服务：
-`claude mcp add ocu -- bun /path/to/open-computer-use/core/src/mcp.ts`。
+在源码目录里，`bun core/src/cli.ts` 接受和 `axline` 一样的命令。把这份源码注册成 MCP 服务：
+`claude mcp add axline -- bun /path/to/axline/core/src/mcp.ts`。
 `./scripts/release.sh` 用来构建单文件发布包，见[发布流程](docs/releasing.zh-CN.md)。
 
 ## 参与贡献

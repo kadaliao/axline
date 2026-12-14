@@ -2,7 +2,7 @@
 
 **English** · [简体中文](concepts.zh-CN.md)
 
-The words used across ocu, and how the screen, refs, actions and replies work. MCP
+The words used across axline, and how the screen, refs, actions and replies work. MCP
 callers and the built-in agent see the same screen format, so this page applies to both.
 
 - [The screen](#the-screen)
@@ -56,7 +56,7 @@ scroll{ref:"e150"} for more, or find_text`, and the element list as a whole is c
 scrolled out of view.
 
 **Which app.** Name the app you want to read (`observe Calculator`). The app name, its
-localized name (`计算器`) and its bundle id (`com.apple.calculator`) all work. ocu brings
+localized name (`计算器`) and its bundle id (`com.apple.calculator`) all work. axline brings
 that app's window to the front and remembers the app for later calls. Without a name it
 reads the frontmost app, which under MCP is usually the caller's own terminal.
 
@@ -111,9 +111,9 @@ Some behavior applies to all actions:
 
 ## Waiting for the screen to settle
 
-After an action that can change the screen, ocu reads the window again every 50 ms until
+After an action that can change the screen, axline reads the window again every 50 ms until
 it stops changing, for up to 3 s. A screen that hasn't changed at all is watched for a
-while before ocu concludes the action did nothing: 600 ms, or 1.2 s in a browser, where
+while before axline concludes the action did nothing: 600 ms, or 1.2 s in a browser, where
 page loads start late. These repeat reads are quiet: they don't raise the window or draw
 the overlay.
 

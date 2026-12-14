@@ -2,7 +2,7 @@
 
 **English** · [简体中文](architecture.zh-CN.md)
 
-How the pieces of ocu fit together. Read this before changing the helper, the screen
+How the pieces of axline fit together. Read this before changing the helper, the screen
 format or the agent loop.
 
 - [Layout](#layout)
@@ -15,11 +15,11 @@ format or the agent loop.
 ## Layout
 
 ```
-mac/                     Swift helper (ocu-mac), one file
-  Sources/ocu-mac/main.swift
+mac/                     Swift helper (axline-mac), one file
+  Sources/axline-mac/main.swift
 core/                    TypeScript core, run with Bun
   src/
-    cli.ts               ocu run / observe / mcp / doctor / cache / --version
+    cli.ts               axline run / observe / mcp / doctor / cache / --version
     mcp.ts               MCP server: tools, server instructions, key borrowing
     driver.ts            talks to the helper; ref numbering; text rendering of a screen
     screen.ts            settle, change replies, batches (shared by MCP and the agent)
@@ -27,12 +27,13 @@ core/                    TypeScript core, run with Bun
     policy.ts            planner prompt and model tiers (planner, Jev, fast models)
     cache.ts             action cache
     vision.ts            screenshot fallback (locate and ask)
-    doctor.ts            ocu doctor
-    version.ts           ocu --version; the version comes from package.json only
+    doctor.ts            axline doctor
+    version.ts           axline --version; the version comes from package.json only
+    env.ts               settings: AXLINE_* variables, falling back to the old OCU_* names
     *.test.ts            unit tests (bun test)
   bench/                 benchmarks (see benchmarks.md)
 scripts/
-  release.sh             builds dist/ocu-<version>-macos-<arch>.tar.gz
+  release.sh             builds dist/axline-<version>-macos-<arch>.tar.gz
   install.sh             installs a release archive
   check-docs.ts          checks doc pairs and links
 docs/                    documentation, English and Chinese
@@ -42,16 +43,16 @@ docs/                    documentation, English and Chinese
 
 ```mermaid
 flowchart LR
-  host["MCP host<br/>(Claude Code, Cursor…)"] -- "stdio" --> mcp["ocu mcp<br/>(mcp.ts)"]
-  cli["ocu run"] --> agent["agent.ts"]
+  host["MCP host<br/>(Claude Code, Cursor…)"] -- "stdio" --> mcp["axline mcp<br/>(mcp.ts)"]
+  cli["axline run"] --> agent["agent.ts"]
   mcp -- "run_task" --> agent
   mcp --> driver["MacDriver<br/>(driver.ts)"]
   agent --> driver
-  driver -- "JSON lines, stdio" --> helper["ocu-mac"]
+  driver -- "JSON lines, stdio" --> helper["axline-mac"]
   helper -- "AXUIElement, CGEvent,<br/>ScreenCaptureKit" --> apps["apps"]
 ```
 
-- `ocu` is one process. It starts one `ocu-mac` child and talks to it over stdin and
+- `axline` is one process. It starts one `axline-mac` child and talks to it over stdin and
   stdout. Under MCP, `run_task` uses the same helper as the other tools, so refs keep
   one numbering.
 - The helper has no network listener. Only the process that started it can drive it.
@@ -105,7 +106,7 @@ The helper also:
   - `runSteps` runs a batch.
 
   The constants in `waits` and `FULL_AFTER` are the knobs. Tests shorten them.
-- **agent.ts.** The `ocu run` loop: read, decide, run a batch, settle. It also holds the
+- **agent.ts.** The `axline run` loop: read, decide, run a batch, settle. It also holds the
   local finish check (`confirmed`, `proofOf`), the summary checks (`unseenClaim`), the
   repeat and ping-pong guards, cache replay, and per-step timing.
 - **policy.ts.** The planner's system prompt and `decide`, which starts the planner and
@@ -134,6 +135,6 @@ and a benchmark run.
 
 `scripts/release.sh` builds the helper with `swift build -c release`, compiles the core
 into a single executable with `bun build --compile`, and packs both with `install.sh`,
-the READMEs and the license. At run time the core looks for the helper in `OCU_MAC_BIN`, then next to
+the READMEs and the license. At run time the core looks for the helper in `AXLINE_MAC_BIN`, then next to
 its own executable, then in `mac/.build/release/` of a checkout. See
 [releasing](releasing.md).

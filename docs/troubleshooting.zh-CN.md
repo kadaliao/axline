@@ -2,10 +2,11 @@
 
 [English](troubleshooting.md) · **简体中文**
 
-先跑 `ocu doctor`，要在运行 ocu 的那个应用里跑。它会检查辅助功能、屏幕录制权限，以及规划模型、Jev 和视觉模型的 key 能不能用。
+先跑 `axline doctor`，要在运行 axline 的那个应用里跑。它会检查辅助功能、屏幕录制权限，以及规划模型、Jev 和视觉模型的 key 能不能用。
 
 - [权限](#权限)
 - [安装与启动](#安装与启动)
+- [从 ocu 迁移到 axline](#从-ocu-迁移到-axline)
 - [MCP](#mcp)
 - [回复里的错误](#回复里的错误)
 - [已知限制](#已知限制)
@@ -13,7 +14,7 @@
 
 ## 权限
 
-**"Accessibility: not granted"（没有辅助功能权限）。** 在 系统设置 > 隐私与安全性 > 辅助功能 里，给启动 ocu 的那个应用打勾，然后退出并重新打开它。命令行下是你的终端。MCP 下是宿主应用：Claude Desktop、Cursor、DeepSeek Harness，或者运行 Claude Code、Codex、opencode 的终端。
+**"Accessibility: not granted"（没有辅助功能权限）。** 在 系统设置 > 隐私与安全性 > 辅助功能 里，给启动 axline 的那个应用打勾，然后退出并重新打开它。命令行下是你的终端。MCP 下是宿主应用：Claude Desktop、Cursor、DeepSeek Harness，或者运行 Claude Code、Codex、opencode 的终端。
 
 **权限给了，但读不了某个应用。** `doctor` 会打印出错误。常见原因是屏幕锁着，或者应用还在启动。
 
@@ -21,21 +22,61 @@
 
 ## 安装与启动
 
-**`ocu: command not found`。** 安装脚本会建一个 `~/.local/bin/ocu` 链接。把 `~/.local/bin` 加进 `PATH`，或者直接运行 `~/.local/share/ocu/ocu`。
+**`axline: command not found`。** 安装脚本会建一个 `~/.local/bin/axline` 链接。把 `~/.local/bin` 加进 `PATH`，或者直接运行 `~/.local/share/axline/axline`。
 
-**ocu 一启动就被杀掉（exit 137）。** 已签名的可执行文件被原地覆盖后，macOS 会把它杀掉。用 `install.sh` 安装，它会先删掉旧文件、再给新文件签名，不要直接拷过去覆盖。
+**axline 一启动就被杀掉（exit 137）。** 已签名的可执行文件被原地覆盖后，macOS 会把它杀掉。用 `install.sh` 安装，它会先删掉旧文件、再给新文件签名，不要直接拷过去覆盖。
 
 **"helper not built"**（源码仓库）。在 `mac/` 里运行 `swift build -c release`。
 
-**"ocu-mac did not answer … within 20s"。** 正在读的应用没有响应。等它恢复响应再试，或者调大 `OCU_CALL_TIMEOUT_MS`。
+**"axline-mac did not answer … within 20s"。** 正在读的应用没有响应。等它恢复响应再试，或者调大 `AXLINE_CALL_TIMEOUT_MS`。
+
+## 从 ocu 迁移到 axline
+
+axline 在 0.7.1 及以前叫 open-computer-use，命令是 `ocu`。改名是因为另一个项目 iFurySt/open-computer-use 也安装一个 `ocu` 命令，MCP 服务报的名字也一样。为 `ocu` 做的配置照常能用；下面是改了什么，以及想迁移时怎么做。
+
+| 以前 | 现在 |
+| --- | --- |
+| `ocu` | `axline` |
+| `ocu-mac` | `axline-mac` |
+| `~/.local/share/ocu`、`~/.local/bin/ocu` | `~/.local/share/axline`、`~/.local/bin/axline` |
+| `brew install kadaliao/tap/ocu`、`/opt/homebrew/opt/ocu/bin/ocu` | `brew install kadaliao/tap/axline`、`/opt/homebrew/opt/axline/bin/axline` |
+| `OCU_*` 变量（`OCU_API_KEY`、`OCU_OVERLAY`……） | `AXLINE_*`（`AXLINE_API_KEY`、`AXLINE_OVERLAY`……） |
+| `~/.cache/ocu/actions.json` | `~/.cache/axline/actions.json` |
+| MCP 服务名 `open-computer-use` | `axline` |
+
+MCP 工具名（`observe`、`act`……）和屏幕格式都没变。
+
+**照常能用的东西。**
+
+- **变量。** 没设 `AXLINE_*` 时，仍然读对应的 `OCU_*`；两个都设了，以 `AXLINE_` 为准。属于模型服务商的 key 名（`DEEPSEEK_API_KEY`、`STEPFUN_API_KEY`……）不变。
+- **动作缓存。** axline 第一次用到缓存时，如果 `~/.cache/axline` 还不存在，就把 `~/.cache/ocu` 搬过去。新文件夹已经存在的话，旧的原样留着。
+- **安装目录。** `install.sh` 装到 `~/.local/share/axline`。发现旧的安装（`~/.local/share/ocu`，或者设置了的 `OCU_HOME`）时，把它当年放进去的 `ocu` 和 `ocu-mac` 换成指向 `axline` 和 `axline-mac` 的链接，所以写着 `~/.local/share/ocu/ocu` 的配置会运行新版本。那个文件夹里别的东西一概不动，文件夹本身也不删；确认没有东西再用它之后，自己删掉。
+- **`ocu` 命令。** 如果 `~/.local/bin/ocu` 原来是指向旧安装的链接，或者旧安装还在但它不存在，安装脚本会让它指向 `axline`。如果它属于别的程序，就不动它，并提示一句。全新安装不会创建 `ocu`。以 `ocu` 运行时 axline 行为不变；stderr 是终端时会在那里多打一行提示。`mcp` 模式下不多打任何东西，也从不写到 stdout。
+
+**迁移步骤。**
+
+1. 脚本里把 `ocu` 换成 `axline`。
+2. 在 shell 配置和 MCP 配置的 `env` 里，把 `OCU_*` 变量改名为 `AXLINE_*`。
+3. 用新路径和新名字重新注册 MCP 服务，比如在 Claude Code 里：
+
+   ```sh
+   claude mcp remove ocu
+   claude mcp add axline -- ~/.local/share/axline/axline mcp
+   ```
+
+   JSON 或 TOML 配置里，把 `command` 改成新路径，把服务的键名（`"ocu"`、`[mcp_servers.ocu]`）改成 `axline`。各客户端的格式见 [MCP 接入](mcp.zh-CN.md#接入你的-agent)。宿主按这个键名给工具命名（Claude Code 的 `mcp__ocu__act` 会变成 `mcp__axline__act`），权限列表里写了这些名字的，也要一起改。
+4. Homebrew：`brew install kadaliao/tap/axline`，MCP 的 command 改用 `/opt/homebrew/opt/axline/bin/axline`。
+5. 确认没有东西再用它们之后，删掉 `~/.local/share/ocu`、`~/.local/bin/ocu` 和 `~/.cache/ocu`。
+
+如果 `PATH` 上的 `ocu` 不是 axline（`ocu --version` 的输出不以 `axline` 开头），还在调用 `ocu` 的配置会跑到别的程序上，按上面的步骤迁移。
 
 ## MCP
 
 **没有 `click_visual`、`read_visual` 或 `run_task`。** 这几个工具要设了对应的 key 才会出现。GUI 应用拿不到你 shell 里的变量，服务会尽量从登录 shell 借（见 [GUI 应用里的模型 key](mcp.zh-CN.md#gui-应用里的模型-key)）。如果你的 key 设在登录 shell 读不到的地方，就写进服务的 `env` 配置。
 
-**调用方读到的是自己的终端。** 给 `observe` 传 `app`。不传的话，ocu 读的是最前面的应用。
+**调用方读到的是自己的终端。** 给 `observe` 传 `app`。不传的话，axline 读的是最前面的应用。
 
-**覆盖层碍事。** 在服务的环境变量里设 `OCU_OVERLAY=0`。
+**覆盖层碍事。** 在服务的环境变量里设 `AXLINE_OVERLAY=0`。
 
 ## 回复里的错误
 
@@ -58,11 +99,11 @@
 
 ## 报告 bug
 
-用 [bug 报告模板](https://github.com/kadaliao/open-computer-use/issues/new/choose) 开一个 issue，写上：
+用 [bug 报告模板](https://github.com/kadaliao/axline/issues/new/choose) 开一个 issue，写上：
 
-- `ocu --version` 的输出（源码运行的话，在 `core/` 里跑 `bun src/cli.ts --version`，再加上 `git rev-parse --short HEAD`）和 macOS 版本；
+- `axline --version` 的输出（源码运行的话，在 `core/` 里跑 `bun src/cli.ts --version`，再加上 `git rev-parse --short HEAD`）和 macOS 版本；
 - 怎么运行的：命令行，还是 MCP，以及哪个宿主应用；
-- `ocu doctor` 的输出（第一行就是同样的版本信息）；
+- `axline doctor` 的输出（第一行就是同样的版本信息）；
 - 目标或者工具调用，以及发生了什么。
 
 屏幕文字、截图和动作缓存里有你屏幕上的内容。贴出来之前，先删掉不想公开的部分。

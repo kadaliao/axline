@@ -2,7 +2,7 @@
 
 [English](roadmap.md) · **简体中文**
 
-ocu 接下来往哪走、按什么顺序做。每一项在 [plans/](plans/README.md) 里都有一份计划，写到一个会话就能照着实现的程度。计划是英文的工作文档。
+axline 接下来往哪走、按什么顺序做。每一项在 [plans/](plans/README.md) 里都有一份计划，写到一个会话就能照着实现的程度。计划是英文的工作文档。
 
 - [定位](#定位)
 - [不能丢的东西](#不能丢的东西)
@@ -11,11 +11,11 @@ ocu 接下来往哪走、按什么顺序做。每一项在 [plans/](plans/README
 
 ## 定位
 
-ocu 是让调用方花最少轮数和 token 的 macOS 操作层，外加一个能用任意兼容 OpenAI 接口模型的内置 agent。
+axline 是让调用方花最少轮数和 token 的 macOS 操作层，外加一个能用任意兼容 OpenAI 接口模型的内置 agent。
 
-[agent-desktop](https://github.com/vercel-labs/agent-desktop) 覆盖面更广：三个平台、75 个 MCP 工具、会话、trace、沙箱、C 库，背后还有一个大团队。ocu 不去拼覆盖面。在 [2026-11-16 的对比](benchmarks.zh-CN.md#和-agent-desktop-对比)里，同一个模型做同样的任务，用 ocu 大约只花一半时间、三分之一的工具调用、十分之一的输入 token，两边每次都做对了。下面的计划要守住这个优势，同时补上对比里暴露的短板。
+[agent-desktop](https://github.com/vercel-labs/agent-desktop) 覆盖面更广：三个平台、75 个 MCP 工具、会话、trace、沙箱、C 库，背后还有一个大团队。axline 不去拼覆盖面。在 [2026-11-16 的对比](benchmarks.zh-CN.md#和-agent-desktop-对比)里，同一个模型做同样的任务，用 axline 大约只花一半时间、三分之一的工具调用、十分之一的输入 token，两边每次都做对了。下面的计划要守住这个优势，同时补上对比里暴露的短板。
 
-[Orca](https://github.com/stablyai/orca) 的 `orca computer` 在思路上和 ocu 最接近：一个命令行工具，把辅助功能树读成文字，默认在后台执行操作，并检查每个操作的效果。它是一个更大的应用的一部分，支持三个平台。还没有和 ocu 跑过对比；它做得更好的地方列在下面。
+[Orca](https://github.com/stablyai/orca) 的 `orca computer` 在思路上和 axline 最接近：一个命令行工具，把辅助功能树读成文字，默认在后台执行操作，并检查每个操作的效果。它是一个更大的应用的一部分，支持三个平台。还没有和 axline 跑过对比；它做得更好的地方列在下面。
 
 ## 不能丢的东西
 
@@ -62,12 +62,12 @@ ocu 是让调用方花最少轮数和 token 的 macOS 操作层，外加一个�
 
 不照搬的：
 
-- 一个动词一个工具或命令：agent-desktop 的 75 个工具和每条回复外面那层 JSON，Orca 分开的 `click`、`set-value`、`type-text`、`press-key`、`hotkey`、`paste-text`、`drag` 等命令，ghost-os 的 29 个工具。ocu 保持三个核心工具，新能力加成动作和字段；
-- 私有 API 的元素 token：ocu 在一个 helper 进程里保持 ref 有效（Orca 只用远程 token 去找其他桌面空间里的窗口；计划 06 把它列为可选）；
+- 一个动词一个工具或命令：agent-desktop 的 75 个工具和每条回复外面那层 JSON，Orca 分开的 `click`、`set-value`、`type-text`、`press-key`、`hotkey`、`paste-text`、`drag` 等命令，ghost-os 的 29 个工具。axline 保持三个核心工具，新能力加成动作和字段；
+- 私有 API 的元素 token：axline 在一个 helper 进程里保持 ref 有效（Orca 只用远程 token 去找其他桌面空间里的窗口；计划 06 把它列为可选）；
 - 通过 Chrome DevTools 访问 Electron 应用；
 - Windows、Linux 和 C 库，agent-desktop、Orca 和 cua-driver 都有；
 - 本地定位模型（ghost-os 要下载一个 3 GB 的模型）：文字识别不用下载就能覆盖文字，其余的交给 `click_visual`；
-- 演示学习和可分享的“配方”（ghost-os）。观察用户操作需要“输入监控”权限和事件监听，录下来的步骤按角色和标签找元素，标签跟用户的语言和应用版本走，换一台 Mac 很少还能用。ocu 的动作缓存已经能重放重复的目标。有一小块也许值得顺手做：改 `cli.ts` 时加一个 `ocu cache show`，把缓存任务的步骤打印出来，让用户看清楚会重放什么。
+- 演示学习和可分享的“配方”（ghost-os）。观察用户操作需要“输入监控”权限和事件监听，录下来的步骤按角色和标签找元素，标签跟用户的语言和应用版本走，换一台 Mac 很少还能用。axline 的动作缓存已经能重放重复的目标。有一小块也许值得顺手做：改 `cli.ts` 时加一个 `axline cache show`，把缓存任务的步骤打印出来，让用户看清楚会重放什么。
 
 ## 计划列表
 
@@ -90,7 +90,7 @@ ocu 是让调用方花最少轮数和 token 的 macOS 操作层，外加一个�
 | 15 | [拖动、悬停、其他点击、元素动作和粘贴](plans/15-pointer-and-paste.md) | P2 | 10, (06, 04) | 计划中 |
 | 11 | [等待某个条件](plans/11-waits.md) | P2 | (04) | 已完成 |
 | 12 | [Trace 记录](plans/12-traces.md) | P2 | 07 | 计划中 |
-| 13 | [在 shell 里使用 ocu](plans/13-cli-sessions.md) | P3 | 09 | 计划中 |
+| 13 | [在 shell 里使用 axline](plans/13-cli-sessions.md) | P3 | 09 | 计划中 |
 
 括号里的依赖是有帮助但不强制。怎么领一份计划、做完要更新哪些地方，见 [plans/README.md](plans/README.md)。
 

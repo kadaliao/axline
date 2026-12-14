@@ -2,17 +2,17 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
-All notable changes to open-computer-use. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[semantic versioning](https://semver.org/). Before 1.0, a minor version may change the
+All notable changes to axline, called open-computer-use (command `ocu`) up to 0.7.1.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [semantic versioning](https://semver.org/). Before 1.0, a minor version may change the
 screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
 ### Added
 
-- `ocu --version` (or `ocu version`) prints `ocu <version> (<arch>, helper <path>)`, and
-  `ocu doctor` prints the same line first. Bug reports ask for it.
+- `axline --version` (or `axline version`) prints `axline <version> (<arch>, helper <path>)`, and
+  `axline doctor` prints the same line first. Bug reports ask for it.
 - CI on every pull request and push to `master`: unit tests, typecheck, docs check and
   the helper build, on a hosted Apple silicon Mac.
 - A `wait` action, alone or in a batch: `wait{text}` returns once a text shows,
@@ -31,8 +31,36 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ### Changed
 
+- **The project is now axline** (it was open-computer-use, command `ocu`). Another,
+  larger project, iFurySt/open-computer-use, also installs a command called `ocu` and
+  reports the same MCP server name, so the two collided. The command is `axline`, the
+  helper `axline-mac`, the MCP server name `axline`, the Homebrew formula
+  `kadaliao/tap/axline`, the archive `axline-<tag>-macos-<arch>.tar.gz` and the
+  repository `github.com/kadaliao/axline`. MCP tool names and the screen format don't
+  change. Existing setups keep working:
+  - `OCU_*` variables are still read when the `AXLINE_*` one isn't set. The `AXLINE_`
+    name wins when both are.
+  - The action cache moves to `~/.cache/axline`: an existing `~/.cache/ocu` is moved
+    there the first time it is used.
+  - `install.sh` installs into `~/.local/share/axline` and links `~/.local/bin/axline`.
+    When it finds an earlier install, it turns its `ocu` and `ocu-mac` into links to the
+    new files and keeps `~/.local/bin/ocu` pointing at `axline`, so MCP configs and
+    scripts that name the old paths run the new version. It touches nothing else and
+    leaves another tool's `ocu` alone.
+  - Run as `ocu`, it works as before. When stderr is a terminal it adds a one-line
+    notice there that the name is now `axline`; never in `mcp` mode, never on stdout.
+
+  To move over: use `axline` in scripts, rename `OCU_*` variables to `AXLINE_*`, and
+  re-register the MCP server under the new path and name. See
+  [moving from ocu](docs/troubleshooting.md#moving-from-ocu-to-axline).
+
 - The version is kept only in `core/package.json`; the MCP server reads it from there.
   `scripts/release.sh` stops before building when its tag doesn't match.
+
+### Deprecated
+
+- The `ocu` command name, `OCU_*` variables, `~/.local/share/ocu` and `~/.cache/ocu`. They
+  still work; a later release may drop them.
 
 ### Fixed
 
@@ -230,14 +258,14 @@ planner calls each, against 20/22 at 9.8 s and 4 calls for 0.5.0. See
 First release: an accessibility-first computer-use agent for macOS, with a Swift helper,
 a TypeScript core, a CLI and an MCP server.
 
-[Unreleased]: https://github.com/kadaliao/open-computer-use/compare/v0.7.1...HEAD
-[0.7.1]: https://github.com/kadaliao/open-computer-use/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/kadaliao/open-computer-use/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/kadaliao/open-computer-use/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/kadaliao/open-computer-use/compare/v0.4.3...v0.5.0
-[0.4.3]: https://github.com/kadaliao/open-computer-use/compare/v0.4.2...v0.4.3
-[0.4.2]: https://github.com/kadaliao/open-computer-use/compare/v0.4.0...v0.4.2
-[0.4.0]: https://github.com/kadaliao/open-computer-use/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/kadaliao/open-computer-use/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/kadaliao/open-computer-use/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/kadaliao/open-computer-use/releases/tag/v0.1.0
+[Unreleased]: https://github.com/kadaliao/axline/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/kadaliao/axline/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/kadaliao/axline/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/kadaliao/axline/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/kadaliao/axline/compare/v0.4.3...v0.5.0
+[0.4.3]: https://github.com/kadaliao/axline/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/kadaliao/axline/compare/v0.4.0...v0.4.2
+[0.4.0]: https://github.com/kadaliao/axline/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/kadaliao/axline/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/kadaliao/axline/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/kadaliao/axline/releases/tag/v0.1.0

@@ -12,7 +12,7 @@ version may change the screen format or tool behavior, and the changelog says ho
    the same machine the same day (see [benchmarks](benchmarks.md)). Put the numbers in
    `docs/benchmarks.md` and `docs/benchmarks.zh-CN.md` if they changed.
 2. **Bump the version** in `core/package.json` (`"version"`). It is the only place:
-   `ocu --version`, `ocu doctor` and the MCP server read it from there, and
+   `axline --version`, `axline doctor` and the MCP server read it from there, and
    `release.sh` refuses a tag that isn't `v` plus this version.
 3. **Update the changelog.** In `CHANGELOG.md` and `CHANGELOG.zh-CN.md`, rename
    *Unreleased* / *未发布* to the new version and date, add a new empty *Unreleased*
@@ -35,27 +35,29 @@ version may change the screen format or tool behavior, and the changelog says ho
 6. **Build** on an Apple silicon Mac:
 
    ```sh
-   ./scripts/release.sh v0.7.0   # -> dist/ocu-v0.7.0-macos-arm64.tar.gz
+   ./scripts/release.sh v0.7.0   # -> dist/axline-v0.7.0-macos-arm64.tar.gz
    ```
 
-   The archive holds `ocu` (the core compiled with Bun, no Bun needed to run it),
-   `ocu-mac`, `install.sh`, both READMEs and the license. The script stops before
+   The archive holds `axline` (the core compiled with Bun, no Bun needed to run it),
+   `axline-mac`, `install.sh`, both READMEs and the license. The script stops before
    building anything if the tag doesn't match `core/package.json`.
 7. **Try the archive** on a clean path before publishing:
 
    ```sh
-   cd "$(mktemp -d)" && tar xzf /path/to/dist/ocu-v0.7.0-macos-arm64.tar.gz
-   OCU_HOME="$PWD/home" sh ocu-v0.7.0-macos-arm64/install.sh
-   "$PWD/home/ocu" --version
-   "$PWD/home/ocu" doctor
+   cd "$(mktemp -d)" && tar xzf /path/to/dist/axline-v0.7.0-macos-arm64.tar.gz
+   env -u AXLINE_HOME -u OCU_HOME HOME="$PWD" sh axline-v0.7.0-macos-arm64/install.sh
+   "$PWD/.local/share/axline/axline" --version
+   "$PWD/.local/share/axline/axline" doctor
    ```
 
-   Note that `install.sh` always links `~/.local/bin/ocu` to the copy it installs. Run
-   your normal install again afterwards.
+   With `HOME` pointed at the scratch folder, the links the installer makes
+   (`~/.local/bin/axline`, and those for an earlier ocu install) stay inside it, so your
+   own install is not touched. To try the upgrade from ocu, put an old install in
+   `$PWD/.local/share/ocu` first.
 8. **Publish.**
 
    ```sh
-   gh release create v0.7.0 dist/ocu-v0.7.0-macos-arm64.tar.gz \
+   gh release create v0.7.0 dist/axline-v0.7.0-macos-arm64.tar.gz \
      --title v0.7.0 --notes-file notes.md
    ```
 
@@ -65,7 +67,7 @@ version may change the screen format or tool behavior, and the changelog says ho
    user-visible changes, behavior changes for MCP callers, known limits, and the install
    lines:
 
-       Install: `brew install kadaliao/tap/ocu`, or
-       `tar xzf ocu-v0.7.0-macos-arm64.tar.gz && sh ocu-v0.7.0-macos-arm64/install.sh`
+       Install: `brew install kadaliao/tap/axline`, or
+       `tar xzf axline-v0.7.0-macos-arm64.tar.gz && sh axline-v0.7.0-macos-arm64/install.sh`
 9. **Update Homebrew.** `gh workflow run bump.yml -R kadaliao/homebrew-tap` moves the
-   `ocu` formula to the new release at once (it also runs every 6 hours).
+   `axline` formula to the new release at once (it also runs every 6 hours).

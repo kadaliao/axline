@@ -1,8 +1,8 @@
-# Contributing to open-computer-use
+# Contributing to axline
 
 **English** · [简体中文](CONTRIBUTING.zh-CN.md)
 
-Thanks for helping. ocu drives real apps on people's Macs, so most of this guide is
+Thanks for helping. axline drives real apps on people's Macs, so most of this guide is
 about checking changes on a real desktop, not only in tests.
 
 - [Ways to help](#ways-to-help)
@@ -14,12 +14,12 @@ about checking changes on a real desktop, not only in tests.
 
 ## Ways to help
 
-- **Report a bug** with the bug report template. Include the output of `ocu --version`,
-  your macOS version, how you ran it (CLI, or MCP and which host), the output of `ocu doctor`, and
+- **Report a bug** with the bug report template. Include the output of `axline --version`,
+  your macOS version, how you ran it (CLI, or MCP and which host), the output of `axline doctor`, and
   the goal or tool calls. Remove anything private from screen text and screenshots.
 - **Report an app that doesn't work well**: what you tried, what the screen looked like
-  (`ocu observe <app>`), and what happened.
-- **Add a benchmark task** for something ocu should handle (see `core/bench/tasks.ts`).
+  (`axline observe <app>`), and what happened.
+- **Add a benchmark task** for something axline should handle (see `core/bench/tasks.ts`).
   A task that fails today is a useful contribution on its own.
 - **Fix or improve something.** For anything bigger than a small fix, open an issue
   first so we can agree on the approach. Planned work is on the [roadmap](docs/roadmap.md),
@@ -34,14 +34,14 @@ Requirements: macOS 13 or later, the Xcode command line tools (Swift 5.9 or late
 [Bun](https://bun.sh).
 
 ```sh
-git clone https://github.com/kadaliao/open-computer-use.git
-cd open-computer-use
-(cd mac && swift build -c release)   # the helper: mac/.build/release/ocu-mac
+git clone https://github.com/kadaliao/axline.git
+cd axline
+(cd mac && swift build -c release)   # the helper: mac/.build/release/axline-mac
 (cd core && bun install)
 bun core/src/cli.ts doctor
 ```
 
-From a checkout, `bun core/src/cli.ts` takes the same commands as `ocu`. Grant
+From a checkout, `bun core/src/cli.ts` takes the same commands as `axline`. Grant
 Accessibility to the terminal you develop in. Read [architecture](docs/architecture.md)
 before changing the helper, the screen format or the agent loop.
 
@@ -75,13 +75,13 @@ numbers in the pull request.
 **CI** (`.github/workflows/ci.yml`) runs on every pull request and every push to
 `master`, on a hosted Apple silicon Mac: `bun install --frozen-lockfile`, `bun test`,
 `bun run typecheck`, `bun scripts/check-docs.ts`, `swift build -c release` and
-`ocu --version`. It can't grant Accessibility, so nothing in it drives an app; the
+`axline --version`. It can't grant Accessibility, so nothing in it drives an app; the
 helper and benchmark checks above stay on your own Mac.
 
 ### End-to-end tests
 
 `tests/e2e/run.ts` checks the helper against a fixture app in `tests/fixture/`: a small
-AppKit app (bundle id `dev.ocu.fixture`) with one of each control ocu has to handle, from
+AppKit app (bundle id `dev.axline.fixture`) with one of each control axline has to handle, from
 buttons and tables to a sheet, a modal alert, a popover and a web view showing a local
 page. Every control writes what happened to it to a log, so a test fails when the app
 didn't see the action, not only when the screen didn't change.

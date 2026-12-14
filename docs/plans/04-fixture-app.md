@@ -7,7 +7,7 @@
 
 ## Why
 
-The helper (`mac/Sources/ocu-mac/main.swift`, about 1,000 lines) has no tests. Its
+The helper (`mac/Sources/axline-mac/main.swift`, about 1,000 lines) has no tests. Its
 behavior is checked only through bench tasks on real apps, which:
 
 - change with every macOS version and UI language;
@@ -27,7 +27,7 @@ actions take effect while the fixture never becomes frontmost (`tests/e2e/`,
 `safe-semantic.sh`). The suite runs locally, or on a self-hosted Mac with Accessibility
 granted.
 
-## Current state in ocu
+## Current state in axline
 
 - Plan 03 (done) added `select()` and the `open` action in `main.swift`: `press` on a row or
   file item selects it through its container, `open` uses `AXOpen` or a double click. Its
@@ -42,7 +42,7 @@ granted.
 ## Plan
 
 1. **`tests/fixture/`**: a one-file AppKit app (built with `swiftc`, no Xcode project),
-   bundle id `dev.ocu.fixture`. It needs:
+   bundle id `dev.axline.fixture`. It needs:
    - buttons, a checkbox, radio buttons, a pop-up button, a slider;
    - a text field, a secure text field, and a text area;
    - a table and an outline with 200 rows, plus a browser (column view) of fake folders;

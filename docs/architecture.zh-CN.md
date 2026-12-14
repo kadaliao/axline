@@ -2,7 +2,7 @@
 
 [English](architecture.md) · **简体中文**
 
-ocu 的各部分怎么配合。改 helper、屏幕格式或 agent 循环之前，先读这篇。
+axline 的各部分怎么配合。改 helper、屏幕格式或 agent 循环之前，先读这篇。
 
 - [目录结构](#目录结构)
 - [进程](#进程)
@@ -14,11 +14,11 @@ ocu 的各部分怎么配合。改 helper、屏幕格式或 agent 循环之前�
 ## 目录结构
 
 ```
-mac/                     Swift helper（ocu-mac），只有一个文件
-  Sources/ocu-mac/main.swift
+mac/                     Swift helper（axline-mac），只有一个文件
+  Sources/axline-mac/main.swift
 core/                    TypeScript core，用 Bun 运行
   src/
-    cli.ts               ocu run / observe / mcp / doctor / cache / --version
+    cli.ts               axline run / observe / mcp / doctor / cache / --version
     mcp.ts               MCP 服务：工具、服务说明、借用 key
     driver.ts            和 helper 通信；ref 编号；把屏幕渲染成文字
     screen.ts            等屏幕稳定、变化回复、批量（MCP 和 agent 共用）
@@ -26,12 +26,13 @@ core/                    TypeScript core，用 Bun 运行
     policy.ts            规划模型的提示词和模型分层（规划模型、Jev、快速模型）
     cache.ts             动作缓存
     vision.ts            截图兜底（定位和提问）
-    doctor.ts            ocu doctor
-    version.ts           ocu --version；版本号只从 package.json 读
+    doctor.ts            axline doctor
+    version.ts           axline --version；版本号只从 package.json 读
+    env.ts               设置项：AXLINE_* 变量，没设时读旧的 OCU_* 名字
     *.test.ts            单元测试（bun test）
   bench/                 基准测试（见 benchmarks.zh-CN.md）
 scripts/
-  release.sh             构建 dist/ocu-<version>-macos-<arch>.tar.gz
+  release.sh             构建 dist/axline-<version>-macos-<arch>.tar.gz
   install.sh             安装发布包
   check-docs.ts          检查文档的中英配对和链接
 docs/                    文档，中英文各一份
@@ -41,16 +42,16 @@ docs/                    文档，中英文各一份
 
 ```mermaid
 flowchart LR
-  host["MCP 宿主<br/>(Claude Code, Cursor…)"] -- "stdio" --> mcp["ocu mcp<br/>(mcp.ts)"]
-  cli["ocu run"] --> agent["agent.ts"]
+  host["MCP 宿主<br/>(Claude Code, Cursor…)"] -- "stdio" --> mcp["axline mcp<br/>(mcp.ts)"]
+  cli["axline run"] --> agent["agent.ts"]
   mcp -- "run_task" --> agent
   mcp --> driver["MacDriver<br/>(driver.ts)"]
   agent --> driver
-  driver -- "JSON lines, stdio" --> helper["ocu-mac"]
+  driver -- "JSON lines, stdio" --> helper["axline-mac"]
   helper -- "AXUIElement, CGEvent,<br/>ScreenCaptureKit" --> apps["应用"]
 ```
 
-- `ocu` 是一个进程。它启动一个 `ocu-mac` 子进程，通过 stdin 和 stdout 和它通信。MCP 下，`run_task` 和其他工具用同一个 helper，所以 ref 只有一套编号。
+- `axline` 是一个进程。它启动一个 `axline-mac` 子进程，通过 stdin 和 stdout 和它通信。MCP 下，`run_task` 和其他工具用同一个 helper，所以 ref 只有一套编号。
 - helper 不监听网络。只有启动它的那个进程能驱动它。
 - 辅助功能权限属于链条最上面的那个应用（终端或 MCP 宿主），所以权限要给它。
 - MCP 宿主关掉 stdin 时，服务退出，helper 也跟着退出。
@@ -88,7 +89,7 @@ helper 还会：
   - `runSteps` 执行一个批量。
 
   `waits` 里的常量和 `FULL_AFTER` 是可调的参数。测试里会把它们调短。
-- **agent.ts。** `ocu run` 的循环：读屏幕、决策、执行批量、等屏幕稳定。本地完成检查（`confirmed`、`proofOf`）、总结检查（`unseenClaim`）、重复和来回切换的防护、缓存回放以及每步计时也在这里。
+- **agent.ts。** `axline run` 的循环：读屏幕、决策、执行批量、等屏幕稳定。本地完成检查（`confirmed`、`proofOf`）、总结检查（`unseenClaim`）、重复和来回切换的防护、缓存回放以及每步计时也在这里。
 - **policy.ts。** 规划模型的系统提示词，以及 `decide`：它同时启动规划模型和 Jev 的判断，再挑一个结果。针对具体应用的提示（访达的「前往」菜单、Safari 阅读器、计算器）写在提示词里。
 - **cache.ts。** 带参数的目标模式、按角色和标签存储的步骤，以及一条记录什么时候存、什么时候回放、什么时候丢掉的规则。
 - **mcp.ts。** 工具定义、服务说明、调用方上次看到的屏幕（用于变化回复），以及从登录 shell 借 key。
@@ -104,4 +105,4 @@ helper 还会：
 
 ## 发布构建
 
-`scripts/release.sh` 用 `swift build -c release` 构建 helper，用 `bun build --compile` 把 core 编译成单个可执行文件，再和 `install.sh`、README、许可证一起打包。运行时，core 依次在 `OCU_MAC_BIN`、自己可执行文件的旁边、源码仓库的 `mac/.build/release/` 里找 helper。见[发布流程](releasing.zh-CN.md)。
+`scripts/release.sh` 用 `swift build -c release` 构建 helper，用 `bun build --compile` 把 core 编译成单个可执行文件，再和 `install.sh`、README、许可证一起打包。运行时，core 依次在 `AXLINE_MAC_BIN`、自己可执行文件的旁边、源码仓库的 `mac/.build/release/` 里找 helper。见[发布流程](releasing.zh-CN.md)。

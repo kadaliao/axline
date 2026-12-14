@@ -2,7 +2,7 @@
 
 [English](benchmarks.md) · **简体中文**
 
-ocu 怎么测，以及每个版本的数字。基准测试会在本机上操作真实的应用，所以先把手头在用的东西关掉。
+axline 怎么测，以及每个版本的数字。基准测试会在本机上操作真实的应用，所以先把手头在用的东西关掉。
 
 - [运行方法](#运行方法)
 - [0.6.0 的结果](#060-的结果)
@@ -13,17 +13,17 @@ ocu 怎么测，以及每个版本的数字。基准测试会在本机上操作�
 在 `core/` 下：
 
 ```sh
-bun bench/run.ts                          # 内置 agent，全部任务（Jev + 规划模型）
-OCU_JEV=0 bun bench/run.ts planner-only   # 只用规划模型；第一个参数是标签
-bun bench/run.ts smoke notes-new calc-add # 只跑选中的任务（或 "hard" / "easy"）
-bun bench/perf.ts <label>                 # 只测 helper：observe / act / screenshot 耗时
-bun bench/mcp-perf.ts <label>             # 从调用方角度测 MCP 工具调用：耗时和回复大小
+bun bench/run.ts                           # 内置 agent，全部任务（Jev + 规划模型）
+AXLINE_JEV=0 bun bench/run.ts planner-only # 只用规划模型；第一个参数是标签
+bun bench/run.ts smoke notes-new calc-add  # 只跑选中的任务（或 "hard" / "easy"）
+bun bench/perf.ts <label>                  # 只测 helper：observe / act / screenshot 耗时
+bun bench/mcp-perf.ts <label>              # 从调用方角度测 MCP 工具调用：耗时和回复大小
 ```
 
 - **任务**在 `core/bench/tasks.ts` 里。每个任务先把应用摆到一个已知状态，再执行目标，然后对照真实屏幕、agent 的回答或者一条 shell 命令检查结果。每次运行都带一个唯一的标记，之前运行留下的东西没法冒充通过。
 - **结果**存在 `core/bench/results/`，git 会忽略它。汇总里有通过率、每个任务的规划模型调用次数，以及时间拆分：读屏幕、模型、等待和操作。
-- **动作缓存**默认关闭，除非设 `OCU_CACHE=1`。这样测的是模型，不是回放。
-- `OCU_SETTLE_LOG=1` 会在每次等屏幕稳定时打印用了多久、变化最早什么时候出现。调 `screen.ts` 里的等待时间时用它。
+- **动作缓存**默认关闭，除非设 `AXLINE_CACHE=1`。这样测的是模型，不是回放。
+- `AXLINE_SETTLE_LOG=1` 会在每次等屏幕稳定时打印用了多久、变化最早什么时候出现。调 `screen.ts` 里的等待时间时用它。
 
 报数字时，写清楚机器、macOS 版本、模型，并附上同一天在同一台机器上跑的上一个版本。单次结果会有波动，至少跑两次，给出范围。
 
@@ -67,6 +67,8 @@ bun bench/mcp-perf.ts <label>             # 从调用方角度测 MCP 工具调�
 **MCP 调用方的批量。** Claude Code（Sonnet）用一次批量 `act`，在计算器上算 789 × 36 用了 4 轮、19 秒。不用批量，同样的任务用了 11 轮、45 秒。
 
 ## 和 agent-desktop 对比
+
+做这些测试时 axline 还叫 ocu，表格里沿用了当时的名字。
 
 2026-11-16，在同一台 Mac（MacBook Pro，M1 Max，macOS 26.7，中文界面）上，让同一个模型分别通过 ocu 和 [agent-desktop](https://github.com/vercel-labs/agent-desktop) 的 MCP 服务做同样的任务。
 

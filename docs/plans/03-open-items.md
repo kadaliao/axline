@@ -35,11 +35,11 @@ Its `click` is a chain of fallbacks, tried in order until one has a visible effe
 6. `AXConfirm`.
 
 A headless double-click is `AXOpen` only. Copy the chain-with-checks idea, not the whole
-chain: ocu only needs the steps that work for the file views found in step 1 below.
+chain: axline only needs the steps that work for the file views found in step 1 below.
 
 ## Current state
 
-- `mac/Sources/ocu-mac/main.swift`, `act` → `case "press"`. For `AXRow`, `AXCell`,
+- `mac/Sources/axline-mac/main.swift`, `act` → `case "press"`. For `AXRow`, `AXCell`,
   `AXStaticText`, `AXTextField` and `AXImage` targets that have a `row`, it sets
   `kAXSelectedRowsAttribute` on the row's parent. Otherwise it uses `AXPress`, and
   falls back to a real click only when `AXPress` fails or the element is static text.
@@ -80,7 +80,7 @@ Drag and drop, and renaming files.
 ## Done when
 
 - The new bench tasks pass in all three views.
-- In the vs-benchmark Finder task, ocu needs no screenshot.
+- In the vs-benchmark Finder task, axline needs no screenshot.
 - The Finder line is removed from known limits in both troubleshooting files, and the
   `open` action is documented in both languages, with a changelog entry.
 

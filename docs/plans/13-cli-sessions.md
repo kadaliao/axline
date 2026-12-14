@@ -1,4 +1,4 @@
-# 13. Using ocu from the shell
+# 13. Using axline from the shell
 
 - **Status:** planned
 - **Priority:** P3
@@ -7,8 +7,8 @@
 
 ## Why
 
-Agents without MCP, plus scripts and cron jobs, can only use `ocu observe` and
-`ocu run`. They can't act on a ref from the shell, because refs live in the helper
+Agents without MCP, plus scripts and cron jobs, can only use `axline observe` and
+`axline run`. They can't act on a ref from the shell, because refs live in the helper
 process, and that process ends with each command.
 
 agent-desktop is CLI-first. Every command works from the shell and prints a JSON
@@ -27,21 +27,21 @@ envelope. Sessions keep state between commands. A skill teaches agents the loop:
 
 ## Plan
 
-1. **A background server instead of on-disk refs.** `ocu serve` keeps one helper alive
-   and listens on a Unix socket in `$TMPDIR/ocu-<uid>/` (mode 700). It speaks the same
+1. **A background server instead of on-disk refs.** `axline serve` keeps one helper alive
+   and listens on a Unix socket in `$TMPDIR/axline-<uid>/` (mode 700). It speaks the same
    tools as MCP. It exits after 10 minutes idle.
 2. **CLI commands** that start the server if needed and forward to it:
-   - `ocu observe <app>` and `ocu act '<json>'`, with the same text replies as MCP, or
+   - `axline observe <app>` and `axline act '<json>'`, with the same text replies as MCP, or
      `--json`;
-   - `ocu screenshot <file>`;
+   - `axline screenshot <file>`;
    - exit codes follow the error codes from plan 09;
-   - `ocu act -` reads the JSON from stdin, so typed text (a password the user asked
+   - `axline act -` reads the JSON from stdin, so typed text (a password the user asked
      for) stays out of shell history. Orca has `--text-stdin` and `--value-stdin` for the
      same reason.
 3. **One caller at a time.** The server serializes calls, so two scripts can't interleave
    input.
-4. **The guide for the shell.** Plan 16 adds `ocu guide` and a skill whose stub loads
-   it. Here, add the shell loop to that guide (`ocu observe`, `ocu act`, refs across
+4. **The guide for the shell.** Plan 16 adds `axline guide` and a skill whose stub loads
+   it. Here, add the shell loop to that guide (`axline observe`, `axline act`, refs across
    commands, exit codes), plus a short snippet for `AGENTS.md` files in the README. If
    plan 16 isn't done yet, do its guide and skill steps first.
 5. **Docs** in both languages: README commands, a shell section in MCP setup (or its own
@@ -50,11 +50,11 @@ envelope. Sessions keep state between commands. A skill teaches agents the loop:
 ## Out of scope
 
 Private AX token APIs, and a JSON envelope format for every reply. Keep the text replies
-that make ocu cheap.
+that make axline cheap.
 
 ## Done when
 
-- From a plain shell, `ocu observe Calculator`, `ocu act` with a run of presses, and
-  `ocu observe` again work, with refs stable across the commands.
+- From a plain shell, `axline observe Calculator`, `axline act` with a run of presses, and
+  `axline observe` again work, with refs stable across the commands.
 - An agent with only a shell tool (for example `claude -p --tools Bash`) completes the
   Calculator task from the guide.

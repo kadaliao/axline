@@ -1,13 +1,13 @@
 # 07. Password fields and protected apps
 
 - **Status:** planned
-- **Priority:** P1. Small, and it closes risks before more people use ocu.
+- **Priority:** P1. Small, and it closes risks before more people use axline.
 - **Depends on:** 04 (fixture has a secure field)
 - **Size:** one session
 
 ## Why
 
-ocu reads screens and types for a model.
+axline reads screens and types for a model.
 
 - **Password fields** may be listed today, not dropped. `AXSecureTextField` is not in
   `interactiveRoles`, but AppKit's secure fields usually report the role `AXTextField`
@@ -22,7 +22,7 @@ ocu reads screens and types for a model.
 - **`key` sends any shortcut**, including the ones that lock the screen, log out or
   empty the Trash, and `menu{path}` presses the same items in the Apple and Finder
   menus.
-- `SECURITY.md` promises that ocu doesn't read or send more than it should. These are
+- `SECURITY.md` promises that axline doesn't read or send more than it should. These are
   the places where that is easiest to break.
 
 ## What agent-desktop does
@@ -78,18 +78,18 @@ Apache-2.0), read on 2026-12-14:
    Control Center and SystemUIServer report `.accessory`, and WindowServer isn't in
    `NSWorkspace.runningApplications` at all. The caller gets "app not running", which is
    safe but misleading. Give it an honest message instead ("loginwindow is a system
-   process; ocu doesn't drive it"), and add a test so a later change to the filter
-   can't open it up. ocu has no quit action, so agent-desktop's close-app list has
-   nothing to protect here. Add a user list, `OCU_DENY_APPS` (names or bundle ids),
+   process; axline doesn't drive it"), and add a test so a later change to the filter
+   can't open it up. axline has no quit action, so agent-desktop's close-app list has
+   nothing to protect here. Add a user list, `AXLINE_DENY_APPS` (names or bundle ids),
    refused entirely, for password managers and banking apps, with the error code
    `app_denied` once plan 09's codes exist. Suggest it in the README safety section.
 4. **System shortcuts.** Refuse these in `key`, before anything is sent:
-   - `ctrl+cmd+q` (lock screen). ocu refuses every action while the screen is locked
+   - `ctrl+cmd+q` (lock screen). axline refuses every action while the screen is locked
      (`screenLockedCached` in `act`, `screenLocked` in `observe`), so an agent that locks
      the screen ends its own session and leaves the user to unlock.
    - `shift+cmd+q` and `option+shift+cmd+q` (log out, with and without the
      confirmation). Logging out closes every app, the agent's host included.
-   - `option+cmd+escape` (Force Quit window): a system window ocu can't usefully drive,
+   - `option+cmd+escape` (Force Quit window): a system window axline can't usefully drive,
      and one step from killing an app without saving.
    - `shift+cmd+delete` and `option+shift+cmd+delete` (empty the Trash, the second
      without asking). It can't be undone.
@@ -100,7 +100,7 @@ Apache-2.0), read on 2026-12-14:
    send `cmd+ctrl+q`; refuse unknown modifier names instead.
 
    The error says what the shortcut would do and what to do instead. The override is a
-   user setting, `OCU_ALLOW_SYSTEM_KEYS=1`, not a field on `act`: under MCP no one asks
+   user setting, `AXLINE_ALLOW_SYSTEM_KEYS=1`, not a field on `act`: under MCP no one asks
    the user before a call, so a field the model can set is no consent. Orca's per-call
    flag relies on its guide telling agents to ask first.
 
@@ -111,7 +111,7 @@ Apache-2.0), read on 2026-12-14:
    item in the Apple menu whose shortcut matches. Test with the system language set to
    Chinese.
 5. **Quitting.** Keep `cmd+q` allowed, unlike Orca and agent-desktop: agents
-   legitimately quit apps, ocu has no quit action, and apps with unsaved work ask
+   legitimately quit apps, axline has no quit action, and apps with unsaved work ask
    before they quit. Make sure the reply says plainly
    that the observed app quit (today `read` in `mcp.ts` silently follows the next
    frontmost app when the observed one is gone). Add friction like `--force` only if a
@@ -127,6 +127,6 @@ Apache-2.0), read on 2026-12-14:
 
 - The fixture shows secure fields listed without values, and every refusal above works.
 - `key{key:"ctrl+cmd+q"}` and `menu{path:[…, "Lock Screen"]}` (in English and Chinese)
-  are refused without locking the screen, and work with `OCU_ALLOW_SYSTEM_KEYS=1`.
+  are refused without locking the screen, and work with `AXLINE_ALLOW_SYSTEM_KEYS=1`.
 - `SECURITY.md`, configuration, concepts and README safety text are updated in both
   languages, with changelog entries.

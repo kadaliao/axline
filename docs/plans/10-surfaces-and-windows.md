@@ -7,13 +7,13 @@
 
 ## Why
 
-ocu sees the focused window, its sheets and dialogs, and the app's open menu bar menu.
+axline sees the focused window, its sheets and dialogs, and the app's open menu bar menu.
 It has no way to:
 
 - open or read a **context menu** (right-click);
 - read a **popover** reliably (a calendar picker, a toolbar popover);
 - use **menu bar extras** (Wi-Fi, Bluetooth, battery, third-party status items);
-- pick **one of several windows**. The comparison's Finder runs had three windows; ocu
+- pick **one of several windows**. The comparison's Finder runs had three windows; axline
   only reports `other windows of this app (3): …`.
 
 ## What agent-desktop does

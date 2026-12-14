@@ -1,14 +1,14 @@
 # 06. Working without taking focus
 
 - **Status:** planned
-- **Priority:** P1. This is agent-desktop's biggest advantage over ocu.
+- **Priority:** P1. This is agent-desktop's biggest advantage over axline.
 - **Depends on:** 04 (to check), 01 (disturbance numbers)
 - **Size:** three sessions. Ship the measurement and the policy first, then move actions
   over one by one (step 3), then the pid-posted input of step 4.
 
 ## Why
 
-Today ocu takes over the screen. Every non-quiet `observe` raises the app and its window
+Today axline takes over the screen. Every non-quiet `observe` raises the app and its window
 (`bringForward`). Keys, typing that falls back to the keyboard, menus, scrolling, web
 clicks and `click_at` all bring the app forward first (`focusTarget`). Web clicks and
 `click_at` also move the pointer, though it is put back afterwards.
@@ -116,13 +116,13 @@ to global HID input in background mode. The SkyLight code is in
 this plan. Orca's
 [task benchmark](https://github.com/stablyai/orca/blob/main/config/benchmarks/computer-use/README.md)
 compares itself with cua-driver 0.38.0 on Linux and Windows only, so neither project
-publishes macOS interference numbers that ocu could compare with.
+publishes macOS interference numbers that axline could compare with.
 
 All of this rests on private, undocumented interfaces. They work on current macOS
 (Orca ships them), but a macOS update can break them, so each path needs the run-time
 check Orca has and a test on every new major macOS.
 
-## Current state in ocu
+## Current state in axline
 
 - `bringForward()` / `focusTarget()` in `main.swift`. `observe` calls `bringForward()`
   unless `quiet`.
@@ -139,7 +139,7 @@ check Orca has and a test on every new major macOS.
   launched for a background process like this one may stay behind (Chess did), so bring
   it forward ourselves"). `open_url` waits until the handling app is in front.
 - `observe` reads the window from the app's focused window, main window or
-  `kAXWindowsAttribute`. Windows on other Spaces aren't in that list, so ocu can't see
+  `kAXWindowsAttribute`. Windows on other Spaces aren't in that list, so axline can't see
   them. Minimized and hidden windows haven't been tried.
 - The helper itself never takes focus: `app.setActivationPolicy(.accessory)` in the
   main block.
@@ -148,7 +148,7 @@ check Orca has and a test on every new major macOS.
 
 1. **Measure first.** Using plan 04's fixture and the vs-benchmark disturbance numbers,
    list, per action, whether it changes the frontmost app or moves the pointer today.
-2. **A policy setting:** `OCU_FOCUS` = `background`, `when-needed` (proposed default) or
+2. **A policy setting:** `AXLINE_FOCUS` = `background`, `when-needed` (proposed default) or
    `always` (today's behavior).
    - **background:** never take focus or move the pointer. An action with no semantic
      path fails with a clear error naming the action, and the MCP instructions tell
@@ -162,11 +162,11 @@ check Orca has and a test on every new major macOS.
    overlay glow only helps when the window is visible.
 
    Orca makes background the only mode an agent can choose: foreground input needs a
-   flag that its guide tells agents to add only after the user agreed. ocu has no way to
+   flag that its guide tells agents to add only after the user agreed. axline has no way to
    ask the user, so the user's setting is the consent. Two consequences:
    - Never add a per-call field that lets the model take the foreground. In
      `background`, the error names the action, says that it needs the foreground, and
-     tells the caller to ask the user to change `OCU_FOCUS` (the MCP instructions say the
+     tells the caller to ask the user to change `AXLINE_FOCUS` (the MCP instructions say the
      same).
    - If step 4 makes pointer and key input work without focus in the fixture, Safari,
      Notes and one Electron app, propose `background` as the default instead of
@@ -185,7 +185,7 @@ check Orca has and a test on every new major macOS.
      reply saying when the app came forward anyway (some Electron apps do). Check the
      Chess case from the comment in `open_app` again.
 4. **Pointer and keys without focus**, as Orca does (see above), behind one switch
-   (`OCU_BG_INPUT=0` turns it off) so it can be compared with today's path:
+   (`AXLINE_BG_INPUT=0` turns it off) so it can be compared with today's path:
    - Clicks for web content and `click_at`, and the scroll wheel: post to the pid,
      stamped with the window number and a window-local location. Keep ~28 ms between down
      and up (Orca's figure; measure it).
@@ -197,7 +197,7 @@ check Orca has and a test on every new major macOS.
      key-window scope may be what was missing. Not verified.
    - Resolve the private symbols with `dlsym` once at start-up. If one is missing, fall
      back to today's path in `when-needed` and refuse in `background`, and have
-     `ocu doctor` say which.
+     `axline doctor` say which.
    - Look for an existing implementation to port before writing one: Orca's transport
      is MIT, so porting needs its copyright notice in the file; cua-driver's
      `skylight.rs` is MIT as well. agent-desktop (Apache-2.0) is the source both cite for
@@ -217,7 +217,7 @@ check Orca has and a test on every new major macOS.
    forward from a background click. It shows only when focus was taken, to keep replies
    short.
 8. **Optionally give focus back.** After an MCP `act` that had to take focus, return it
-   to the app that had it before (`OCU_FOCUS_RESTORE=1`). Measure whether this helps or
+   to the app that had it before (`AXLINE_FOCUS_RESTORE=1`). Measure whether this helps or
    just flickers.
 9. **Windows the user can't see** (optional, last). Minimized and hidden windows: check
    whether `observe` reads them and whether `press` and `set_value` work there. Windows
@@ -238,7 +238,7 @@ plan later if users want isolation.
   shortcut keys with a menu equivalent, and `scroll` running without changing the
   frontmost app or moving the pointer.
 - The vs-benchmark disturbance count drops, and pass rate and turns don't get worse.
-- `OCU_FOCUS=background` refuses physical input with a clear message.
+- `AXLINE_FOCUS=background` refuses physical input with a clear message.
 - With step 4 on, a click in a Safari page, a click in an Electron app, `click_at` and a
   scroll run without changing the frontmost app or moving the pointer, or the plan
   records which of them don't and why.

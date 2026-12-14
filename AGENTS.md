@@ -5,13 +5,14 @@ Notes for coding agents working on this repository. People should start with
 
 ## Layout
 
-- `mac/Sources/ocu-mac/main.swift`: the Swift helper. It reads the accessibility tree,
+- `mac/Sources/axline-mac/main.swift`: the Swift helper. It reads the accessibility tree,
   sends input, takes screenshots and draws the overlay, speaking line-delimited JSON
   over stdio.
 - `core/src/`: the TypeScript core, run with Bun. `cli.ts` (commands), `mcp.ts` (MCP
   server), `driver.ts` (helper client, refs, rendering), `screen.ts` (settle, change
   replies, batches), `agent.ts` (built-in agent), `policy.ts` (planner prompt, model
-  tiers), `cache.ts`, `vision.ts`, `doctor.ts`, `version.ts`.
+  tiers), `cache.ts`, `vision.ts`, `doctor.ts`, `version.ts`, `env.ts` (settings:
+  `AXLINE_*`, with the old `OCU_*` names as a fallback).
 - `core/bench/`: benchmarks against real apps. `scripts/`: release, install, docs check.
 - `tests/fixture/`: a one-file AppKit app whose controls log what happened to them.
   `tests/e2e/`: the end-to-end suite that drives the helper against it (`cases.ts` holds
@@ -42,6 +43,8 @@ failure pass removes its mark in `tests/e2e/cases.ts`.
 - Don't loosen the agent's local finish check (`confirmed`, `proofOf`, `unseenClaim` in
   `agent.ts`); add tests to `agent.test.ts` for any change to it.
 - Never print or log key values. Variable names only.
+- Read settings with `setting("AXLINE_…")` from `env.ts`, never `process.env.AXLINE_…`
+  directly, so the old `OCU_…` name keeps working.
 - Performance claims need numbers from `core/bench/`, before and after.
 - Comments explain why, and cite measurements where a number came from one.
 - Commits: conventional prefixes with the area as scope, such as `fix(agent):` or

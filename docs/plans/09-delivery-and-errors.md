@@ -8,7 +8,7 @@
 
 ## Why
 
-ocu's change replies tell the caller whether the screen changed, which covered every
+axline's change replies tell the caller whether the screen changed, which covered every
 task in the comparison. Some things they can't tell:
 
 - **A no-op versus a change.** Pressing a checkbox that was already on looks the same as
@@ -110,7 +110,7 @@ and `native/computer-use-macos/Sources/OrcaComputerUseMacOSCore/`, read on 2026-
   retrying), `wait_timeout`, `verification_failed`, `screenshot_failed`,
   `accessibility_error`.
 
-## Current state in ocu
+## Current state in axline
 
 - `act` replies are `{ok?, error?, target?, via?, note?}`.
 - `insertText` already checks that the value changed (not that it changed to the
@@ -123,7 +123,7 @@ and `native/computer-use-macos/Sources/OrcaComputerUseMacOSCore/`, read on 2026-
   `[disabled]`, but `act` doesn't check `AXEnabled` before acting.
 - Real clicks (`realClick`, `click_at`) go to the element's centre without checking what
   is on top there.
-- ocu's change replies already cover Orca's "suspected noop": `settle` in `screen.ts`
+- axline's change replies already cover Orca's "suspected noop": `settle` in `screen.ts`
   waits out a quiet time (600 ms, 1.2 s in browsers) and `describe` says "did not
   change: the action probably had no effect. Don't repeat it". The head line includes
   the app's other windows, so a new window counts as a change.
@@ -181,7 +181,7 @@ and `native/computer-use-macos/Sources/OrcaComputerUseMacOSCore/`, read on 2026-
 
 ## Out of scope
 
-agent-desktop's private-API element tokens (`_AXUIElementRemoteTokenCreate`). ocu keeps
+agent-desktop's private-API element tokens (`_AXUIElementRemoteTokenCreate`). axline keeps
 refs alive inside one helper process and doesn't need them.
 
 ## Done when

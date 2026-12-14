@@ -2,7 +2,7 @@
 
 - **Status:** planned
 - **Priority:** P2. Each of these comes up in a minority of tasks, but when it does,
-  ocu has no way to do it at all.
+  axline has no way to do it at all.
 - **Depends on:** 10 (context menus are listed and pressed there; this plan only adds
   the coordinate fallback). (06) decides which of these can run in the background, and
   (04) gives them fixture tests.
@@ -23,7 +23,7 @@ need any of the following can't be done:
   rows), a double click by point.
 - **The element's own actions:** many elements offer more than `AXPress`: `AXIncrement`
   and `AXDecrement` on steppers and sliders, `AXShowMenu`, `AXPick`, `AXConfirm`,
-  `AXCancel`, `AXRaise`, and app-specific ones. ocu can only press.
+  `AXCancel`, `AXRaise`, and app-specific ones. axline can only press.
 - **Long text in web fields:** `type` falls back to one key event per UTF-16 unit for
   web content and text with line breaks. Long drafts are slow to type that way, and
   page scripts (autocomplete, mentions) can react to every key.
@@ -62,7 +62,7 @@ need any of the following can't be done:
   `drag` and `action` commands next to `click` and `scroll` (README command map); their
   details weren't read for this plan.
 
-## Current state in ocu
+## Current state in axline
 
 - `clickAt(p, count:)` in `main.swift` posts a `mouseMoved` and then left down/up pairs
   to the HID tap; `count` 2 is a double click (used by `open`). Only the left button,
@@ -86,7 +86,7 @@ asks. Two new action names (`drag`, `hover`); everything else is a field.
 
 1. **More clicks by point.** `click_at{x, y, button?: "right" | "middle", modifiers?:
    ["cmd", "shift", "option", "ctrl"], count?: 1 | 2 | 3}`.
-   - Modifiers ride on the mouse events' flags. ocu's `postKey` presses modifiers down
+   - Modifiers ride on the mouse events' flags. axline's `postKey` presses modifiers down
      for real because flags alone left a modifier "held" for keys; test whether clicks
      have the same problem before choosing, and never leave a modifier down if the
      click fails halfway.
@@ -134,7 +134,7 @@ asks. Two new action names (`drag`, `hover`); everything else is a field.
    - Mark the temporary item with the `org.nspasteboard.TransientType` and
      `org.nspasteboard.ConcealedType` types ([nspasteboard.org](http://nspasteboard.org)),
      so clipboard managers don't keep the text in their history.
-   - Never paste into a secure field (plan 07), and turn it off with `OCU_PASTE=0`.
+   - Never paste into a secure field (plan 07), and turn it off with `AXLINE_PASTE=0`.
    - Read the field back afterwards with plan 09's text read-back if it is done.
 8. **Docs and prompts.** The concepts actions table, the MCP tool description and
    instructions, and the planner prompt, in both languages where they have two. Each

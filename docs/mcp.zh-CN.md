@@ -2,8 +2,8 @@
 
 [English](mcp.md) · **简体中文**
 
-`ocu mcp` 通过 stdio 运行一个 MCP 服务。调用它的 agent（Claude Code、Codex、opencode、Cursor、
-Claude Desktop、DeepSeek Harness……）负责思考；ocu 给它一个快速、准确的 Mac 应用视图，以及操作应用的手段。
+`axline mcp` 通过 stdio 运行一个 MCP 服务。调用它的 agent（Claude Code、Codex、opencode、Cursor、
+Claude Desktop、DeepSeek Harness……）负责思考；axline 给它一个快速、准确的 Mac 应用视图，以及操作应用的手段。
 核心工具不需要模型 key。
 
 - [接入你的 agent](#接入你的-agent)
@@ -14,28 +14,28 @@ Claude Desktop、DeepSeek Harness……）负责思考；ocu 给它一个快速�
 
 ## 接入你的 agent
 
-下面的例子用的是发布版的安装路径 `~/.local/share/ocu/ocu`。JSON 和 TOML 配置里要写完整路径，
+下面的例子用的是发布版的安装路径 `~/.local/share/axline/axline`。JSON 和 TOML 配置里要写完整路径，
 所以把 `/Users/you` 换成你的主目录。如果要跑源码版，命令改成 `bun`，唯一的参数是
-`/path/to/open-computer-use/core/src/mcp.ts`。
+`/path/to/axline/core/src/mcp.ts`。为 ocu 写的配置（`~/.local/share/ocu/ocu`）照常能用，想改过来见[从 ocu 迁移](troubleshooting.zh-CN.md#从-ocu-迁移到-axline)。
 
 **Claude Code**
 
 ```sh
-claude mcp add ocu -- ~/.local/share/ocu/ocu mcp
+claude mcp add axline -- ~/.local/share/axline/axline mcp
 ```
 
 **Codex**（`~/.codex/config.toml`）
 
 ```toml
-[mcp_servers.ocu]
-command = "/Users/you/.local/share/ocu/ocu"
+[mcp_servers.axline]
+command = "/Users/you/.local/share/axline/axline"
 args = ["mcp"]
 ```
 
 **opencode** 2.x
 
 ```sh
-opencode mcp add ocu --global -- ~/.local/share/ocu/ocu mcp
+opencode mcp add axline --global -- ~/.local/share/axline/axline mcp
 opencode mcp list
 ```
 
@@ -46,16 +46,16 @@ opencode mcp list
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "ocu": {
+      "axline": {
         "type": "local",
-        "command": ["/Users/you/.local/share/ocu/ocu", "mcp"]
+        "command": ["/Users/you/.local/share/axline/axline", "mcp"]
       }
     }
   }
 }
 ```
 
-命令和参数写在同一个数组里，设置放在 `"environment"` 里，不是 `"env"`。opencode 1.x 没有 `servers` 这一层：把 `"ocu": {…}` 直接放在 `"mcp"` 下面，2.x 也认这种写法。ocu 还没在 opencode 默认开启的 Code Mode 下测过；如果工具表现不对，给这个服务加上 `"codemode": false`。详见 opencode 的 [MCP servers](https://opencode.ai/docs/mcp-servers/) 文档。
+命令和参数写在同一个数组里，设置放在 `"environment"` 里，不是 `"env"`。opencode 1.x 没有 `servers` 这一层：把 `"axline": {…}` 直接放在 `"mcp"` 下面，2.x 也认这种写法。axline 还没在 opencode 默认开启的 Code Mode 下测过；如果工具表现不对，给这个服务加上 `"codemode": false`。详见 opencode 的 [MCP servers](https://opencode.ai/docs/mcp-servers/) 文档。
 
 **Cursor、Claude Desktop 以及其他 JSON 配置**（`~/.cursor/mcp.json`、
 `~/Library/Application Support/Claude/claude_desktop_config.json`……）
@@ -63,8 +63,8 @@ opencode mcp list
 ```json
 {
   "mcpServers": {
-    "ocu": {
-      "command": "/Users/you/.local/share/ocu/ocu",
+    "axline": {
+      "command": "/Users/you/.local/share/axline/axline",
       "args": ["mcp"]
     }
   }
@@ -74,27 +74,27 @@ opencode mcp list
 **DeepSeek Harness。** 把下面这段加到 `~/.dsh/cordis.patch.yml` 的 `insert:` 下面，然后重启应用：
 
 ```yaml
-- id: ocu-mcp
+- id: axline-mcp
   name: "@deepseek-ai/dsh-mcp-client"
   config:
-    serverName: ocu
+    serverName: axline
     transport: stdio
-    command: /Users/you/.local/share/ocu/ocu
+    command: /Users/you/.local/share/axline/axline
     args: [mcp]
 ```
 
 要传设置的话，把它们加到宿主配置里这个服务的环境变量中，比如 JSON 里写
-`"env": {"OCU_OVERLAY": "0"}`。全部设置见[配置](configuration.zh-CN.md)。
+`"env": {"AXLINE_OVERLAY": "0"}`。全部设置见[配置](configuration.zh-CN.md)。
 
 ## 权限
 
-macOS 检查的是启动这个服务的应用，而不是 ocu 本身：
+macOS 检查的是启动这个服务的应用，而不是 axline 本身：
 
 - **命令行 agent**（Claude Code、Codex、opencode）：给你的终端应用开辅助功能权限。
 - **GUI 应用**（Claude Desktop、Cursor、DeepSeek Harness、opencode 桌面版）：给这个应用开辅助功能权限，然后退出并重新打开它。
 
 辅助功能在 系统设置 > 隐私与安全性 > 辅助功能。`screenshot`、`click_visual` 和 `read_visual`
-还需要屏幕录制权限，在同一个地方。在同一个应用里运行 `ocu doctor`，它会告诉你缺什么。
+还需要屏幕录制权限，在同一个地方。在同一个应用里运行 `axline doctor`，它会告诉你缺什么。
 
 ## GUI 应用里的模型 key
 
@@ -103,9 +103,9 @@ macOS 检查的是启动这个服务的应用，而不是 ocu 本身：
 所以调用方不会看到一个注定失败的工具。
 
 从程序坞启动的应用拿不到你的 shell 里设置的变量。服务启动时，如果 `DEEPSEEK_API_KEY` 和
-`OCU_API_KEY` 都没设置，它会运行一次你的登录 shell（`$SHELL -i -l -c env`），
-借用名字以 `_API_KEY` 或 `_BASE_URL` 结尾、或者以 `OCU_` 开头的变量。这些变量只保存在内存里，
-不会写到任何地方。设置 `OCU_SHELL_ENV=0` 可以关掉这个行为，改在服务的 `env` 配置里传 key。
+`AXLINE_API_KEY` 都没设置，它会运行一次你的登录 shell（`$SHELL -i -l -c env`），
+借用名字以 `_API_KEY` 或 `_BASE_URL` 结尾、或者以 `AXLINE_`（或旧的 `OCU_`）开头的变量，服务自己的配置里已经设了的除外。这些变量只保存在内存里，
+不会写到任何地方。设置 `AXLINE_SHELL_ENV=0` 可以关掉这个行为，改在服务的 `env` 配置里传 key。
 
 ## 工具
 

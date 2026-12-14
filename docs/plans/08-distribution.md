@@ -7,7 +7,7 @@
 
 ## Why
 
-Installing ocu today means `gh release download`, `tar` and `sh install.sh`, on Apple
+Installing axline today means `gh release download`, `tar` and `sh install.sh`, on Apple
 silicon only. Releases are built by hand on the maintainer's Mac with
 `scripts/release.sh`.
 
@@ -25,15 +25,16 @@ silicon only. Releases are built by hand on the maintainer's Mac with
 
 ## Current state
 
-- `scripts/release.sh` builds `dist/ocu-<version>-macos-<arch>.tar.gz` for the build
+- `scripts/release.sh` builds `dist/axline-<version>-macos-<arch>.tar.gz` for the build
   machine's architecture.
-- `install.sh` copies to `~/.local/share/ocu`, removes quarantine and signs ad hoc.
+- `install.sh` copies to `~/.local/share/axline`, removes quarantine and signs ad hoc.
 - The maintainer's tap `kadaliao/homebrew-tap` already serves other tools (formulae
   `sessift`, `smd`, `tizi`). It has a `bump.yml` workflow that updates formulae to new
   releases, run by hand or every 6 hours.
 - Since 0.7.0 the tap has `Formula/ocu.rb` (Apple silicon only, `ocu` and `ocu-mac` in
   `libexec`, a usage-line test because there is no `--version` yet), and the README and
-  releasing pages mention it. Step 3 below is left with the Intel archive and the
+  releasing pages mention it. With the rename it becomes `Formula/axline.rb`, installing
+  `axline` and `axline-mac`. Step 3 below is left with the Intel archive and the
   `--version` test.
 
 ## Plan
@@ -47,14 +48,17 @@ silicon only. Releases are built by hand on the maintainer's Mac with
    checks, builds both archives on `macos-latest`, writes checksums, and creates the
    GitHub release as a draft for the maintainer to edit and publish. Build-provenance
    attestation (`actions/attest-build-provenance`) is cheap to add.
-3. **Homebrew formula** `Formula/ocu.rb` in `kadaliao/homebrew-tap`:
-   - binary download per architecture, installing `ocu` and `ocu-mac` side by side in
-     `libexec`, with `ocu` linked into `bin`;
-   - a `test do` block running `ocu --version`;
+3. **Homebrew formula** `Formula/axline.rb` in `kadaliao/homebrew-tap`:
+   - binary download per architecture, installing `axline` and `axline-mac` side by side in
+     `libexec`, with `axline` linked into `bin`;
+   - a `test do` block running `axline --version`;
    - check whether the binaries need the ad hoc signature `install.sh` applies, and add
-     it in `install` if so.
+     it in `install` if so;
+   - for users of the old `ocu` formula: a `formula_renames.json` entry (`"ocu": "axline"`)
+     so `brew upgrade` moves them over, and whether to keep an `ocu` link in `bin` while
+     MCP configs still name `/opt/homebrew/opt/ocu/bin/ocu`.
 
-   Make sure `bump.yml` picks it up. Then `brew install kadaliao/tap/ocu` works.
+   Make sure `bump.yml` picks it up. Then `brew install kadaliao/tap/axline` works.
 4. **Docs.** README install section (Homebrew first, archive second), releasing (the new
    workflow, plus running `gh workflow run bump.yml -R kadaliao/homebrew-tap` after
    publishing), troubleshooting. Both languages.
@@ -67,6 +71,6 @@ source and more users first). Notarization: revisit if Gatekeeper complaints sho
 ## Done when
 
 - A tag push produces a draft release with arm64 and x86_64 archives and checksums.
-- `brew install kadaliao/tap/ocu && ocu --version && ocu doctor` works on Apple silicon.
+- `brew install kadaliao/tap/axline && axline --version && axline doctor` works on Apple silicon.
   If an Intel Mac is available, test it there too; otherwise say it wasn't tested.
 - Install docs are updated in both languages.

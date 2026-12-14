@@ -2,7 +2,7 @@
 
 **English** · [简体中文](agent.zh-CN.md)
 
-`ocu run` carries out a goal on its own, with any OpenAI-compatible chat model as the
+`axline run` carries out a goal on its own, with any OpenAI-compatible chat model as the
 planner. Over MCP, the same agent is the `run_task` tool.
 
 - [Running it](#running-it)
@@ -16,11 +16,11 @@ planner. Over MCP, the same agent is the `run_task` tool.
 
 ```sh
 export DEEPSEEK_API_KEY=...
-ocu run "Create a new note in Notes that says hello"
-ocu run "Use Calculator to work out 37 times 12 and tell me the result" --no-cache
+axline run "Create a new note in Notes that says hello"
+axline run "Use Calculator to work out 37 times 12 and tell me the result" --no-cache
 ```
 
-Each step is logged as it runs. At the end ocu prints the outcome, the number of planner
+Each step is logged as it runs. At the end axline prints the outcome, the number of planner
 calls, and where the time went:
 
     done in 3.9s, 2 planner calls (observe 1150 + model 1800 + wait 600 + actions 400 ms)
@@ -35,11 +35,11 @@ models can save time:
 
 | Model | Required | Set with | What it does |
 | --- | --- | --- | --- |
-| Planner | yes | `DEEPSEEK_API_KEY`, or `OCU_BASE_URL` + `OCU_API_KEY` + `OCU_MODEL` | Plans a batch of steps per turn. Defaults to DeepSeek `deepseek-chat` |
+| Planner | yes | `DEEPSEEK_API_KEY`, or `AXLINE_BASE_URL` + `AXLINE_API_KEY` + `AXLINE_MODEL` | Plans a batch of steps per turn. Defaults to DeepSeek `deepseek-chat` |
 | Jev done judge | no | `TYPESAFE_API_KEY` | Runs alongside the planner from the second turn on and judges whether the goal is already met. When it is at least 90% sure but the planner wants to keep going, the planner is asked once more with that hint |
-| Jev press mode | no | `TYPESAFE_API_KEY` + `OCU_JEV_PRESS=1` | Jev picks the next one or two presses. They are used if the planner hasn't answered within 400 ms |
-| Fast model | no | `OCU_FAST_MODEL`, or `OCU_FAST_URL` | A quick model that proposes one step. It falls back to the planner when unsure or slow |
-| Vision | no | `STEPFUN_API_KEY`, or `OCU_VISION_*` | The [screenshot fallback](#screenshot-fallback) |
+| Jev press mode | no | `TYPESAFE_API_KEY` + `AXLINE_JEV_PRESS=1` | Jev picks the next one or two presses. They are used if the planner hasn't answered within 400 ms |
+| Fast model | no | `AXLINE_FAST_MODEL`, or `AXLINE_FAST_URL` | A quick model that proposes one step. It falls back to the planner when unsure or slow |
+| Vision | no | `STEPFUN_API_KEY`, or `AXLINE_VISION_*` | The [screenshot fallback](#screenshot-fallback) |
 
 Jev is [TypeSafe](https://typesafe.ai)'s classifier model. Once the planner has answered,
 the done judge gets only 300 ms more, so a slow judge can't add seconds to every turn.
@@ -117,7 +117,7 @@ for alternatives.
 
 ## Action cache
 
-A successful run is saved as "goal pattern → steps" in `~/.cache/ocu/actions.json`,
+A successful run is saved as "goal pattern → steps" in `~/.cache/axline/actions.json`,
 keyed by the app that was frontmost at the start. The next run of a matching goal
 replays the steps first.
 
@@ -136,6 +136,6 @@ replays the steps first.
 - **Not cached.** Runs that read content (`find_text`, `read_visual`, `note`), because
   their results change.
 
-`ocu cache` lists the entries with their hit counts; `ocu cache clear` deletes them.
-`OCU_CACHE=0` turns the cache off, and `OCU_CACHE_FILE` moves it. The benchmark turns it
-off unless `OCU_CACHE=1`.
+`axline cache` lists the entries with their hit counts; `axline cache clear` deletes them.
+`AXLINE_CACHE=0` turns the cache off, and `AXLINE_CACHE_FILE` moves it. The benchmark turns it
+off unless `AXLINE_CACHE=1`.

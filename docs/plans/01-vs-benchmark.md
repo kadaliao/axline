@@ -7,7 +7,7 @@
 
 ## Why
 
-The claim that sets ocu apart is cost to the caller: fewer turns, tool calls and tokens
+The claim that sets axline apart is cost to the caller: fewer turns, tool calls and tokens
 than agent-desktop for the same task ([benchmarks](../benchmarks.md#compared-with-agent-desktop)).
 That claim needs to be re-checked after every change, by anyone, with one command. The
 2026-11-16 run also had gaps:
@@ -15,7 +15,7 @@ That claim needs to be re-checked after every change, by anyone, with one comman
 - Finder windows left by earlier runs stayed open, so a model could have passed by
   bringing an old "Utilities" window forward. The logs show neither tool did, but the
   check didn't rule it out.
-- Three of the four tasks come from ocu's own benchmark (home field).
+- Three of the four tasks come from axline's own benchmark (home field).
 - One model, tool search off, and nothing measured focus or pointer disturbance.
 
 ## Current state
@@ -33,7 +33,7 @@ comparison section of `docs/benchmarks.md`.
    (Finder: `key cmd+option+w` through the helper; Safari: close the front window's
    extra tabs; Calculator: quit). Make each check fail on leftovers, for example by
    checking that the window which passes was created during the run.
-3. **More and fairer tasks.** Keep the four, and add held-out tasks that ocu was not
+3. **More and fairer tasks.** Keep the four, and add held-out tasks that axline was not
    tuned on:
    - a dialog (TextEdit: new document, type, close, choose "Don't Save");
    - a long list (System Settings: find a pane that needs scrolling);
@@ -94,3 +94,4 @@ the Orca app, so set-up is heavier. Leave it for a later round.
 - The ocu server ran with `DEEPSEEK_API_KEY=""`, `OCU_API_KEY=""`, `STEPFUN_API_KEY=""`,
   `OCU_VISION_API_KEY=""` and `OCU_SHELL_ENV=0`, so `run_task` and the vision tools stay
   hidden. Keep it that way: the comparison is operation layer against operation layer.
+  Since the rename to axline, blank the `AXLINE_` names too: they win over the `OCU_` ones.

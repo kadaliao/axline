@@ -2,13 +2,13 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
-open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0 之前，次版本号可能改动屏幕格式或工具行为，这类改动列在**变更**下。
+axline（0.7.1 及以前叫 open-computer-use，命令是 `ocu`）的重要改动都记在这里。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。1.0 之前，次版本号可能改动屏幕格式或工具行为，这类改动列在**变更**下。
 
 ## [未发布]
 
 ### 新增
 
-- `ocu --version`（或 `ocu version`）打印 `ocu <版本> (<架构>, helper <路径>)`，`ocu doctor` 第一行也打印这一行。bug 反馈里要填的就是它。
+- `axline --version`（或 `axline version`）打印 `axline <版本> (<架构>, helper <路径>)`，`axline doctor` 第一行也打印这一行。bug 反馈里要填的就是它。
 - 每个 PR 和每次推送到 `master` 都跑 CI：单元测试、类型检查、文档检查和 helper 构建，用 GitHub 托管的 Apple 芯片 Mac。
 - `wait` 操作，可以单独用，也可以放进批量：`wait{text}` 等一段文字出现，加 `gone: true` 等它消失，`wait{ref, state}` 等一个元素变成可用、勾选或选中。它只做静默读取，应用或窗口还没出现时会继续读，超过 `timeout` 秒（默认 30，最多 120）就放弃并返回 `met: false`。内置 agent 的规划模型也能用它；`wait` 永远不算目标达成的证据。见[等待某个条件](docs/concepts.zh-CN.md#等待某个条件)。
 - helper 的端到端测试：`bun tests/e2e/run.ts` 操作一个夹具应用，每种控件都有一个；每次操作后检查应用实际收到了什么，以及这次操作有没有抢焦点、有没有动指针。helper 现在还做不到的事标成预期失败，并写明由哪个计划来修。详见[参与贡献](CONTRIBUTING.zh-CN.md#端到端测试)。
@@ -16,7 +16,26 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 ### 变更
 
+- **项目改名为 axline**（原名 open-computer-use，命令 `ocu`）。另一个更大的项目 iFurySt/open-computer-use
+  也安装一个叫 `ocu` 的命令，MCP 服务报的名字也一样，两者会冲突。现在命令是 `axline`，helper 是
+  `axline-mac`，MCP 服务名是 `axline`，Homebrew formula 是 `kadaliao/tap/axline`，发布包是
+  `axline-<tag>-macos-<arch>.tar.gz`，仓库是 `github.com/kadaliao/axline`。MCP 工具名和屏幕格式不变。
+  原有的配置照常能用：
+  - 没设 `AXLINE_*` 变量时，仍然读对应的 `OCU_*`；两个都设了，以 `AXLINE_` 为准。
+  - 动作缓存搬到 `~/.cache/axline`：已有的 `~/.cache/ocu` 会在第一次用到时搬过去。
+  - `install.sh` 装到 `~/.local/share/axline`，并链接 `~/.local/bin/axline`。发现旧的安装时，把里面的
+    `ocu` 和 `ocu-mac` 换成指向新文件的链接，并让 `~/.local/bin/ocu` 指向 `axline`，所以写着旧路径的
+    MCP 配置和脚本会运行新版本。别的东西一概不动，别的工具的 `ocu` 也不碰。
+  - 以 `ocu` 运行时行为不变。stderr 是终端时，会在 stderr 上多打一行，提示已改名为 `axline`；`mcp` 模式下从不打印，也从不写到 stdout。
+
+  迁移方法：脚本里改用 `axline`，把 `OCU_*` 变量改名为 `AXLINE_*`，用新路径和新名字重新注册 MCP 服务。
+  见[从 ocu 迁移](docs/troubleshooting.zh-CN.md#从-ocu-迁移到-axline)。
+
 - 版本号只写在 `core/package.json` 里，MCP 服务也从这里读。`scripts/release.sh` 的 tag 和它对不上时，在构建之前就会停下。
+
+### 弃用
+
+- `ocu` 这个命令名、`OCU_*` 变量、`~/.local/share/ocu` 和 `~/.cache/ocu`。它们现在还能用，以后的版本可能会去掉。
 
 ### 修复
 
@@ -165,14 +184,14 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 第一个版本：以辅助功能为主的 macOS computer-use agent，包含 Swift helper、TypeScript core、命令行和 MCP 服务。
 
-[未发布]: https://github.com/kadaliao/open-computer-use/compare/v0.7.1...HEAD
-[0.7.1]: https://github.com/kadaliao/open-computer-use/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/kadaliao/open-computer-use/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/kadaliao/open-computer-use/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/kadaliao/open-computer-use/compare/v0.4.3...v0.5.0
-[0.4.3]: https://github.com/kadaliao/open-computer-use/compare/v0.4.2...v0.4.3
-[0.4.2]: https://github.com/kadaliao/open-computer-use/compare/v0.4.0...v0.4.2
-[0.4.0]: https://github.com/kadaliao/open-computer-use/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/kadaliao/open-computer-use/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/kadaliao/open-computer-use/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/kadaliao/open-computer-use/releases/tag/v0.1.0
+[未发布]: https://github.com/kadaliao/axline/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/kadaliao/axline/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/kadaliao/axline/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/kadaliao/axline/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/kadaliao/axline/compare/v0.4.3...v0.5.0
+[0.4.3]: https://github.com/kadaliao/axline/compare/v0.4.2...v0.4.3
+[0.4.2]: https://github.com/kadaliao/axline/compare/v0.4.0...v0.4.2
+[0.4.0]: https://github.com/kadaliao/axline/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/kadaliao/axline/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/kadaliao/axline/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/kadaliao/axline/releases/tag/v0.1.0

@@ -13,7 +13,7 @@
 - Canvas apps, games, custom-drawn views (some Electron, Qt and Java apps) and text
   inside images expose few or no elements. They still show text: button captions, menu
   entries drawn on a canvas, a game's score, a chat message rendered as an image.
-- For such windows ocu has two answers today, and both cost the caller:
+- For such windows axline has two answers today, and both cost the caller:
   - with a vision key, `click_visual` and `read_visual` send a screenshot to a remote
     vision model, which takes seconds per call;
   - without one, the caller has to take a `screenshot` (an image in its context), work
@@ -23,7 +23,7 @@
   (`hasVision`). Without a key, the caller is pointed at tools it doesn't have.
 - Apple's Vision framework recognizes text and its bounding boxes on the device
   ([`VNRecognizeTextRequest`](https://developer.apple.com/documentation/vision/vnrecognizetextrequest)).
-  It needs no model download, no key and no network. ocu already captures windows in
+  It needs no model download, no key and no network. axline already captures windows in
   process (`captureWindow` in `main.swift`), so the image never has to leave the helper.
 
 ## What others do
@@ -54,9 +54,9 @@
   scope here.
 
 None of them was benchmarked for this plan; their READMEs and docs were read on
-2026-12-14. Recognition speed and accuracy on ocu's windows have to be measured (step 1).
+2026-12-14. Recognition speed and accuracy on axline's windows have to be measured (step 1).
 
-## Current state in ocu
+## Current state in axline
 
 - `screenshot(maxSide:)` in `main.swift` finds the observed window in the window list,
   captures it with ScreenCaptureKit (`captureWindow`, macOS 14 and later) or
@@ -70,7 +70,7 @@ None of them was benchmarked for this plan; their READMEs and docs were read on
   that each hold an `AXUIElement`. Nothing in the registry can stand for a piece of text
   that has no element.
 - `renderHead` adds the sparse line when fewer than 5 elements have a label.
-- `ocu doctor` says Screen Recording is "needed only for click_visual / read_visual",
+- `axline doctor` says Screen Recording is "needed only for click_visual / read_visual",
   which is already wrong (the `screenshot` tool needs it too).
 - `mac/Package.swift` targets macOS 13; Vision is available there.
 
@@ -104,9 +104,9 @@ None of them was benchmarked for this plan; their READMEs and docs were read on
      more than the read. Run it on the final observation of a settle (and on an explicit
      `observe`), and leave text lines out of `shape()`. A canvas that changed then shows
      up in the change reply, which compares full lines.
-   - `OCU_OCR=0` turns it off; `OCU_OCR=always` adds text lines to every window, for
+   - `AXLINE_OCR=0` turns it off; `AXLINE_OCR=always` adds text lines to every window, for
      testing. Without Screen Recording, the sparse line says that turning it on would
-     let ocu read the window's text.
+     let axline read the window's text.
 3. **Refs for text lines.** A text line needs a ref that stays the same while the same
    text is in the same place, or every reply would be a full screen.
    - Give text lines their own key in the registry: the text and its box rounded to a
@@ -116,7 +116,7 @@ None of them was benchmarked for this plan; their READMEs and docs were read on
      path as web content, `realClick`), and the reply says `"via":"click"`. `find_text`
      and `click_at` work as before.
    - Peekaboo refuses text rows as targets, because a caption's middle isn't always the
-     control (a label beside a checkbox). ocu accepts them, because saving the caller an
+     control (a label beside a checkbox). axline accepts them, because saving the caller an
      image and arithmetic is the point. The change reply is the check, and `press`
      results on text lines say so. Record in the pull request how often a press on a
      text line hit the wrong thing in step 1's windows.
@@ -131,7 +131,7 @@ None of them was benchmarked for this plan; their READMEs and docs were read on
      not loosened: text lines don't count as proof at first, because a misread could
      confirm a goal. Add tests to `agent.test.ts` for that. Revisit with numbers from
      step 1 if it costs turns.
-   - `ocu doctor` says what Screen Recording is for: the screenshot tool, text
+   - `axline doctor` says what Screen Recording is for: the screenshot tool, text
      recognition and the vision tools.
 6. **Screenshot options** (separate commit). The MCP `screenshot` tool gets optional
    fields:
@@ -164,7 +164,7 @@ None of them was benchmarked for this plan; their READMEs and docs were read on
 - A caller without a vision key is never told to use `click_visual` or `read_visual`.
 - Unit tests cover: text-line refs staying stable across two reads of the same window,
   text lines left out of `shape()`, and the finish check ignoring text lines.
-- Concepts, MCP, configuration (`OCU_OCR`) and troubleshooting are updated in both
+- Concepts, MCP, configuration (`AXLINE_OCR`) and troubleshooting are updated in both
   languages, with changelog entries; the MCP instructions and planner prompt match.
 
 ## Notes

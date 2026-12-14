@@ -27,5 +27,5 @@ deleted.
 ## Writing a plan
 
 Use the sections the existing plans use: status, priority, dependencies and size; Why
-(with evidence); what agent-desktop or others do, if relevant; current state in ocu, with
+(with evidence); what agent-desktop or others do, if relevant; current state in axline, with
 file and function names; Plan; Out of scope; Done when (checkable); Notes.

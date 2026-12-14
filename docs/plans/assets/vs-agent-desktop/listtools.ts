@@ -3,7 +3,8 @@ const SDK = new URL("../../../../core/node_modules/@modelcontextprotocol/sdk/dis
 const { Client } = await import(`${SDK}/client/index.js`);
 const { StdioClientTransport } = await import(`${SDK}/client/stdio.js`);
 const [command, ...args] = process.argv.slice(2);
-const env = { ...process.env, DEEPSEEK_API_KEY: "", OCU_API_KEY: "", STEPFUN_API_KEY: "", OCU_VISION_API_KEY: "", OCU_SHELL_ENV: "0" } as Record<string, string>;
+const env = { ...process.env, DEEPSEEK_API_KEY: "", OCU_API_KEY: "", STEPFUN_API_KEY: "", OCU_VISION_API_KEY: "", OCU_SHELL_ENV: "0",
+  AXLINE_API_KEY: "", AXLINE_VISION_API_KEY: "" } as Record<string, string>;
 const c = new Client({ name: "probe", version: "0" });
 await c.connect(new StdioClientTransport({ command, args, env }));
 const instr = c.getInstructions() ?? "";

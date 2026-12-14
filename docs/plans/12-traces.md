@@ -28,20 +28,20 @@ but MCP sessions keep nothing.
 
 ## Plan
 
-1. **Turning it on.** `OCU_TRACE=<dir>` (or `OCU_TRACE=1` for `~/.cache/ocu/traces/`)
-   makes the MCP server and `ocu run` append one JSONL file per process, named
+1. **Turning it on.** `AXLINE_TRACE=<dir>` (or `AXLINE_TRACE=1` for `~/.cache/axline/traces/`)
+   makes the MCP server and `axline run` append one JSONL file per process, named
    `<start time>-<pid>.jsonl`. Each line is one event:
    - `meta`: version, macOS version, architecture, and the settings in effect (variable
      names only, never key values);
    - `call`: the MCP tool or agent step, its arguments, the reply size and kind (`same`,
      `diff` or `full`), and the time;
    - `helper`: each helper request and reply, with timing;
-   - `settle`: what `OCU_SETTLE_LOG` prints today.
+   - `settle`: what `AXLINE_SETTLE_LOG` prints today.
 2. **Redaction by default.** Element labels, values, typed text and window titles are
    replaced with a short hash, so two lines can still be matched. Use the helper from
-   plan 07. `OCU_TRACE_REDACT=0` keeps everything, for local debugging only. No
+   plan 07. `AXLINE_TRACE_REDACT=0` keeps everything, for local debugging only. No
    screenshots in traces.
-3. **Reading them.** `ocu trace [file]` prints a summary: calls, time per tool, replies
+3. **Reading them.** `axline trace [file]` prints a summary: calls, time per tool, replies
    by kind, errors by code, and the slowest settles. Skip an HTML viewer for now.
 4. **Size cap:** stop writing at 20 MB per file, and say so in the last line.
 5. **Bug report template:** ask for a redacted trace when the problem is reproducible.
@@ -49,6 +49,6 @@ but MCP sessions keep nothing.
 ## Done when
 
 - A trace from a short MCP session shows every call, and no label, value or title text
-  appears in it unless `OCU_TRACE_REDACT=0` is set.
-- `ocu trace` summarizes it.
+  appears in it unless `AXLINE_TRACE_REDACT=0` is set.
+- `axline trace` summarizes it.
 - Configuration, troubleshooting and the bug template are updated, in both languages.

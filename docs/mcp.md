@@ -2,8 +2,8 @@
 
 **English** · [简体中文](mcp.zh-CN.md)
 
-`ocu mcp` runs an MCP server over stdio. The agent that calls it (Claude Code, Codex,
-opencode, Cursor, Claude Desktop, DeepSeek Harness…) does the thinking; ocu gives it a fast, exact
+`axline mcp` runs an MCP server over stdio. The agent that calls it (Claude Code, Codex,
+opencode, Cursor, Claude Desktop, DeepSeek Harness…) does the thinking; axline gives it a fast, exact
 view of a Mac app and a way to act on it. The core tools need no model key.
 
 - [Connect your agent](#connect-your-agent)
@@ -14,29 +14,30 @@ view of a Mac app and a way to act on it. The core tools need no model key.
 
 ## Connect your agent
 
-The examples use the release install path, `~/.local/share/ocu/ocu`. JSON and TOML
+The examples use the release install path, `~/.local/share/axline/axline`. JSON and TOML
 configs need the full path, so replace `/Users/you` with your home folder. To run a
-source checkout instead, use `bun` as the command and `/path/to/open-computer-use/core/src/mcp.ts`
-as the only argument.
+source checkout instead, use `bun` as the command and `/path/to/axline/core/src/mcp.ts`
+as the only argument. A config written for ocu (`~/.local/share/ocu/ocu`) keeps working;
+see [moving from ocu](troubleshooting.md#moving-from-ocu-to-axline) to update it.
 
 **Claude Code**
 
 ```sh
-claude mcp add ocu -- ~/.local/share/ocu/ocu mcp
+claude mcp add axline -- ~/.local/share/axline/axline mcp
 ```
 
 **Codex** (`~/.codex/config.toml`)
 
 ```toml
-[mcp_servers.ocu]
-command = "/Users/you/.local/share/ocu/ocu"
+[mcp_servers.axline]
+command = "/Users/you/.local/share/axline/axline"
 args = ["mcp"]
 ```
 
 **opencode** 2.x
 
 ```sh
-opencode mcp add ocu --global -- ~/.local/share/ocu/ocu mcp
+opencode mcp add axline --global -- ~/.local/share/axline/axline mcp
 opencode mcp list
 ```
 
@@ -49,9 +50,9 @@ That adds the server to your global config, `~/.config/opencode/opencode.json` (
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "ocu": {
+      "axline": {
         "type": "local",
-        "command": ["/Users/you/.local/share/ocu/ocu", "mcp"]
+        "command": ["/Users/you/.local/share/axline/axline", "mcp"]
       }
     }
   }
@@ -59,8 +60,8 @@ That adds the server to your global config, `~/.config/opencode/opencode.json` (
 ```
 
 The command and its arguments are one array, and settings go in `"environment"`, not
-`"env"`. opencode 1.x has no `servers` level: put `"ocu": {…}` straight under `"mcp"`.
-2.x reads that form too. ocu hasn't been tested under opencode's Code Mode, which is on
+`"env"`. opencode 1.x has no `servers` level: put `"axline": {…}` straight under `"mcp"`.
+2.x reads that form too. axline hasn't been tested under opencode's Code Mode, which is on
 by default; add `"codemode": false` to the server if its tools misbehave. See opencode's
 [MCP servers](https://opencode.ai/docs/mcp-servers/) page.
 
@@ -70,8 +71,8 @@ by default; add `"codemode": false` to the server if its tools misbehave. See op
 ```json
 {
   "mcpServers": {
-    "ocu": {
-      "command": "/Users/you/.local/share/ocu/ocu",
+    "axline": {
+      "command": "/Users/you/.local/share/axline/axline",
       "args": ["mcp"]
     }
   }
@@ -82,21 +83,21 @@ by default; add `"codemode": false` to the server if its tools misbehave. See op
 restart the app:
 
 ```yaml
-- id: ocu-mcp
+- id: axline-mcp
   name: "@deepseek-ai/dsh-mcp-client"
   config:
-    serverName: ocu
+    serverName: axline
     transport: stdio
-    command: /Users/you/.local/share/ocu/ocu
+    command: /Users/you/.local/share/axline/axline
     args: [mcp]
 ```
 
 To pass settings, add them to the server's environment in your host's config, for example
-`"env": {"OCU_OVERLAY": "0"}` in JSON. [Configuration](configuration.md) lists them all.
+`"env": {"AXLINE_OVERLAY": "0"}` in JSON. [Configuration](configuration.md) lists them all.
 
 ## Permissions
 
-macOS checks the app that starts the server, not ocu itself:
+macOS checks the app that starts the server, not axline itself:
 
 - **Command-line agents** (Claude Code, Codex, opencode): grant Accessibility to your
   terminal app.
@@ -105,7 +106,7 @@ macOS checks the app that starts the server, not ocu itself:
 
 Accessibility is under System Settings > Privacy & Security > Accessibility. The
 `screenshot`, `click_visual` and `read_visual` tools also need Screen Recording, in the
-same place. `ocu doctor`, run from the same app, tells you what is missing.
+same place. `axline doctor`, run from the same app, tells you what is missing.
 
 ## Model keys under GUI apps
 
@@ -114,10 +115,10 @@ vision key, and `run_task` needs a planner key. Each of these appears only when 
 is set, so the caller never sees a tool that would just fail.
 
 Apps started from the Dock don't get the variables your shell sets up. If neither
-`DEEPSEEK_API_KEY` nor `OCU_API_KEY` is set when the server starts, it runs your login
+`DEEPSEEK_API_KEY` nor `AXLINE_API_KEY` is set when the server starts, it runs your login
 shell once (`$SHELL -i -l -c env`) and borrows the variables whose names end in
-`_API_KEY` or `_BASE_URL`, or start with `OCU_`. They are kept in memory only and are not
-written anywhere. Set `OCU_SHELL_ENV=0` to turn this off and pass keys in the server's
+`_API_KEY` or `_BASE_URL`, or start with `AXLINE_` (or the old `OCU_`), unless the server's
+own config already sets them. They are kept in memory only and are not written anywhere. Set `AXLINE_SHELL_ENV=0` to turn this off and pass keys in the server's
 `env` config instead.
 
 ## Tools

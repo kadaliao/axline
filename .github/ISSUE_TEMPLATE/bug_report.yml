@@ -10,9 +10,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: ocu version / ocu 版本
-      description: The output of `ocu --version`; for a source checkout, add `git rev-parse --short HEAD`. / 填 `ocu --version` 的输出；源码运行的话再加上 `git rev-parse --short HEAD`。
-      placeholder: "ocu 0.7.1 (arm64, helper /Users/me/.local/share/ocu/ocu-mac)"
+      label: axline version / axline 版本
+      description: The output of `axline --version`; for a source checkout, add `git rev-parse --short HEAD`. / 填 `axline --version` 的输出；源码运行的话再加上 `git rev-parse --short HEAD`。
+      placeholder: "axline 0.7.1 (arm64, helper /Users/me/.local/share/axline/axline-mac)"
     validations:
       required: true
   - type: input
@@ -27,9 +27,9 @@ body:
     attributes:
       label: How you ran it / 运行方式
       options:
-        - ocu run (built-in agent / 内置 agent)
+        - axline run (built-in agent / 内置 agent)
         - MCP
-        - ocu observe / doctor / cache
+        - axline observe / doctor / cache
         - Benchmark / 基准测试
     validations:
       required: true
@@ -41,7 +41,7 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: Output of `ocu doctor` / `ocu doctor` 的输出
+      label: Output of `axline doctor` / `axline doctor` 的输出
       render: text
   - type: textarea
     id: what
@@ -58,5 +58,5 @@ body:
     id: log
     attributes:
       label: Log or screen / 日志或屏幕内容
-      description: The `ocu run` step log, or `ocu observe <app>` output. / `ocu run` 的步骤日志，或 `ocu observe <应用>` 的输出。
+      description: The `axline run` step log, or `axline observe <app>` output. / `axline run` 的步骤日志，或 `axline observe <应用>` 的输出。
       render: text

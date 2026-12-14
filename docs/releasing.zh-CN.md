@@ -7,7 +7,7 @@
 ## 检查清单
 
 1. **测量。** 跑覆盖这次改动的基准测试，并在同一台机器、同一天跑一遍上一个版本做对比（见[基准测试](benchmarks.zh-CN.md)）。数字有变化就更新 `docs/benchmarks.md` 和 `docs/benchmarks.zh-CN.md`。
-2. **改版本号**，只改 `core/package.json`（`"version"`）这一处：`ocu --version`、`ocu doctor` 和 MCP 服务都从这里读，`release.sh` 也会拒绝不等于 `v` 加这个版本号的 tag。
+2. **改版本号**，只改 `core/package.json`（`"version"`）这一处：`axline --version`、`axline doctor` 和 MCP 服务都从这里读，`release.sh` 也会拒绝不等于 `v` 加这个版本号的 tag。
 3. **更新 CHANGELOG。** 在 `CHANGELOG.md` 和 `CHANGELOG.zh-CN.md` 里，把 *Unreleased* / *未发布* 改成新版本号和日期，再加一个空的 *Unreleased* / *未发布*，并在文末补上对比链接。
 4. **检查。**
 
@@ -27,29 +27,29 @@
 6. **构建**，在 Apple 芯片的 Mac 上：
 
    ```sh
-   ./scripts/release.sh v0.7.0   # -> dist/ocu-v0.7.0-macos-arm64.tar.gz
+   ./scripts/release.sh v0.7.0   # -> dist/axline-v0.7.0-macos-arm64.tar.gz
    ```
 
-   压缩包里有 `ocu`（用 Bun 编译的 core，运行时不需要装 Bun）、`ocu-mac`、`install.sh`、中英文 README 和许可证。tag 和 `core/package.json` 对不上的话，脚本在构建之前就会停下。
+   压缩包里有 `axline`（用 Bun 编译的 core，运行时不需要装 Bun）、`axline-mac`、`install.sh`、中英文 README 和许可证。tag 和 `core/package.json` 对不上的话，脚本在构建之前就会停下。
 7. **发布前先在干净路径里试装：**
 
    ```sh
-   cd "$(mktemp -d)" && tar xzf /path/to/dist/ocu-v0.7.0-macos-arm64.tar.gz
-   OCU_HOME="$PWD/home" sh ocu-v0.7.0-macos-arm64/install.sh
-   "$PWD/home/ocu" --version
-   "$PWD/home/ocu" doctor
+   cd "$(mktemp -d)" && tar xzf /path/to/dist/axline-v0.7.0-macos-arm64.tar.gz
+   env -u AXLINE_HOME -u OCU_HOME HOME="$PWD" sh axline-v0.7.0-macos-arm64/install.sh
+   "$PWD/.local/share/axline/axline" --version
+   "$PWD/.local/share/axline/axline" doctor
    ```
 
-   注意 `install.sh` 总会把 `~/.local/bin/ocu` 链接到它刚装的那份。试完再按平常的方式装一遍。
+   `HOME` 指向这个临时文件夹，安装脚本建的链接（`~/.local/bin/axline`，以及给旧的 ocu 安装建的那些）都留在里面，不会动到你自己的安装。想试从 ocu 升级的情况，先在 `$PWD/.local/share/ocu` 里放一份旧安装。
 8. **发布。**
 
    ```sh
-   gh release create v0.7.0 dist/ocu-v0.7.0-macos-arm64.tar.gz \
+   gh release create v0.7.0 dist/axline-v0.7.0-macos-arm64.tar.gz \
      --title v0.7.0 --notes-file notes.md
    ```
 
    Release 说明（英文）包括：一两句话说明这个版本主要做了什么；如果是提速版本，附上实测数字；最近一次和 agent-desktop 的对比（合计数字，加上[基准测试](benchmarks.zh-CN.md#和-agent-desktop-对比)的链接）；用户能感知的改动；对 MCP 调用方的行为变化；已知限制；以及安装命令：
 
-       Install: `brew install kadaliao/tap/ocu`, or
-       `tar xzf ocu-v0.7.0-macos-arm64.tar.gz && sh ocu-v0.7.0-macos-arm64/install.sh`
-9. **更新 Homebrew。** `gh workflow run bump.yml -R kadaliao/homebrew-tap` 让 `ocu` 的 formula 马上跟到新版本（不跑也会每 6 小时自动更新一次）。
+       Install: `brew install kadaliao/tap/axline`, or
+       `tar xzf axline-v0.7.0-macos-arm64.tar.gz && sh axline-v0.7.0-macos-arm64/install.sh`
+9. **更新 Homebrew。** `gh workflow run bump.yml -R kadaliao/homebrew-tap` 让 `axline` 的 formula 马上跟到新版本（不跑也会每 6 小时自动更新一次）。

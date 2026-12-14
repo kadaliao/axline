@@ -11,7 +11,7 @@
 - Many apps people want to drive are Electron or Chromium-based: Slack, VS Code, Notion,
   Obsidian, Discord, DeepSeek Harness itself. Today they often come back as "accessibility
   info is sparse here", and the caller falls back to screenshots and coordinates. That
-  throws away ocu's main advantage.
+  throws away axline's main advantage.
 - Dense windows hit the element budget: `collect` stops at 400 elements, depth 40, or
   3 s. The caller then sees part of the window and has only `find_text` to get at the
   rest.
@@ -66,14 +66,14 @@ daily.
   that as intentional noise reduction.
 - **Groups without content are elided.** An `AXGroup` or `AXUnknown` with no name, no
   traits, no meaningful actions and no text is skipped and its children move up
-  (`shouldElide`). ocu already lists only actionable roles and text, so this changes
+  (`shouldElide`). axline already lists only actionable roles and text, so this changes
   nothing for it.
 - **App notes.** The guide warns that Slack and other virtualized chat lists can expose
   stale rows that lag behind the screen after scrolling, and tells agents to check the
-  screenshot when the two disagree. Plan 14's text recognition gives ocu a way to check
+  screenshot when the two disagree. Plan 14's text recognition gives axline a way to check
   this without an image.
 
-## Current state in ocu
+## Current state in axline
 
 - No Chromium detection and no `AXManualAccessibility`.
 - `inWebArea` marks elements under `AXWebArea`, so `press` clicks them for real.
@@ -88,7 +88,7 @@ daily.
   ancestors. Hits are strings, not refs: to act on what it found, the caller still needs
   the element in the list.
 - Tabs (`AXTab`) and radio buttons are interactive roles, so every tab of a browser
-  window with many tabs is a line. How Safari and Chrome expose their tab bars to ocu
+  window with many tabs is a line. How Safari and Chrome expose their tab bars to axline
   has not been checked.
 
 ## Plan
@@ -97,8 +97,8 @@ daily.
    agent-desktop does. Set `AXManualAccessibility` (or `AXEnhancedUserInterface`), wait
    until the tree fills in (poll the element count for up to 2 s), and cache the result
    per process.
-   - Note in `observe` output when ocu turned it on, once.
-   - Set `OCU_ELECTRON_A11Y=0` to skip it.
+   - Note in `observe` output when axline turned it on, once.
+   - Set `AXLINE_ELECTRON_A11Y=0` to skip it.
    - Measure the memory and CPU cost on one big app: Chromium builds its whole
      accessibility tree once this is on.
 2. **Child reads.** Fall back to `AXChildrenInNavigationOrder`, then `AXContents`, when
@@ -108,7 +108,7 @@ daily.
    - When the budget cuts a window, say so in the head line, the way lists already do:
      `(showing 400 elements; observe{root:"e…"} on a region for more)`.
    - Name the biggest cut containers there, so the caller knows where to drill. Orca
-     marks every cut place; ocu's lines aren't indented, so one head line naming the
+     marks every cut place; axline's lines aren't indented, so one head line naming the
      largest few cut containers by ref and count is the cheaper form. Compare the two on
      one dense window and keep the one that costs fewer turns.
    - A cut container needs a ref to be drilled into. Give one to the container nearest
@@ -121,7 +121,7 @@ daily.
    the hits are elements with refs, so the next call can act on one.
    - For context, add to each hit the label of its nearest labeled container (for
      example `e215 Button "Downloads"   (in: Outline "Sidebar")`), not whole ancestor
-     lines: ocu's list has no indentation to hang them on.
+     lines: axline's list has no indentation to hang them on.
    - It shares the `lastObs` question with `root` above; settle both the same way.
    - Keep `find_text` for reading long text. Document when to use which, in the MCP
      instructions and the planner prompt.
@@ -138,7 +138,7 @@ daily.
 ## Out of scope
 
 Chrome DevTools Protocol access. agent-desktop's `launch --cdp` opens an unauthenticated
-loopback DevTools port and leaves page-level control to another tool. ocu stays
+loopback DevTools port and leaves page-level control to another tool. axline stays
 accessibility-only.
 
 ## Done when

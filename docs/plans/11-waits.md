@@ -7,7 +7,7 @@
 
 ## Why
 
-ocu waits for the screen to settle after each action, for at most 3 s
+axline waits for the screen to settle after each action, for at most 3 s
 (`waits.max` in `core/src/screen.ts`). Downloads, exports, builds, slow page loads and
 "Installing…" sheets take longer. Callers then poll with `observe` and spend a turn and
 a full screen each time, or give up early.

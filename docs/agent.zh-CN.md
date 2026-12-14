@@ -2,7 +2,7 @@
 
 [English](agent.md) · **简体中文**
 
-`ocu run` 自己完成一个目标，规划模型（planner）可以是任意兼容 OpenAI 接口的对话模型。
+`axline run` 自己完成一个目标，规划模型（planner）可以是任意兼容 OpenAI 接口的对话模型。
 在 MCP 下，同一个 agent 就是 `run_task` 工具。
 
 - [运行](#运行)
@@ -16,11 +16,11 @@
 
 ```sh
 export DEEPSEEK_API_KEY=...
-ocu run "新建一条备忘录写 hello"
-ocu run "用计算器算 37 乘以 12，把结果告诉我" --no-cache
+axline run "新建一条备忘录写 hello"
+axline run "用计算器算 37 乘以 12，把结果告诉我" --no-cache
 ```
 
-每一步执行时都会打日志。最后 ocu 会打印结果、规划模型的调用次数，以及时间花在了哪里：
+每一步执行时都会打日志。最后 axline 会打印结果、规划模型的调用次数，以及时间花在了哪里：
 
     done in 3.9s, 2 planner calls (observe 1150 + model 1800 + wait 600 + actions 400 ms)
 
@@ -32,11 +32,11 @@ ocu run "用计算器算 37 乘以 12，把结果告诉我" --no-cache
 
 | 模型 | 是否必需 | 设置方式 | 作用 |
 | --- | --- | --- | --- |
-| 规划模型 | 是 | `DEEPSEEK_API_KEY`，或 `OCU_BASE_URL` + `OCU_API_KEY` + `OCU_MODEL` | 每轮规划一批步骤。默认是 DeepSeek `deepseek-chat` |
+| 规划模型 | 是 | `DEEPSEEK_API_KEY`，或 `AXLINE_BASE_URL` + `AXLINE_API_KEY` + `AXLINE_MODEL` | 每轮规划一批步骤。默认是 DeepSeek `deepseek-chat` |
 | Jev 完成判断 | 否 | `TYPESAFE_API_KEY` | 从第二轮开始和规划模型同时运行，判断目标是不是已经达成。它有至少 90% 的把握、而规划模型还想继续时，会带着这个提示再问规划模型一次 |
-| Jev 按键模式 | 否 | `TYPESAFE_API_KEY` + `OCU_JEV_PRESS=1` | Jev 挑出接下来的一到两次按下。如果规划模型 400 ms 内没回答，就用 Jev 的 |
-| 快速模型 | 否 | `OCU_FAST_MODEL`，或 `OCU_FAST_URL` | 一个很快的模型，给出一步。没把握或太慢时交回规划模型 |
-| 视觉模型 | 否 | `STEPFUN_API_KEY`，或 `OCU_VISION_*` | 用于[截图兜底](#截图兜底) |
+| Jev 按键模式 | 否 | `TYPESAFE_API_KEY` + `AXLINE_JEV_PRESS=1` | Jev 挑出接下来的一到两次按下。如果规划模型 400 ms 内没回答，就用 Jev 的 |
+| 快速模型 | 否 | `AXLINE_FAST_MODEL`，或 `AXLINE_FAST_URL` | 一个很快的模型，给出一步。没把握或太慢时交回规划模型 |
+| 视觉模型 | 否 | `STEPFUN_API_KEY`，或 `AXLINE_VISION_*` | 用于[截图兜底](#截图兜底) |
 
 Jev 是 [TypeSafe](https://typesafe.ai) 的分类模型。规划模型回答之后，完成判断最多只再等 300 ms，
 所以慢的判断不会给每一轮都多加几秒。所有变量和默认值见[配置](configuration.zh-CN.md)。
@@ -94,7 +94,7 @@ Jev 是 [TypeSafe](https://typesafe.ai) 的分类模型。规划模型回答之�
 
 ## 动作缓存
 
-一次成功的运行会以“目标模式 → 步骤”的形式存进 `~/.cache/ocu/actions.json`，
+一次成功的运行会以“目标模式 → 步骤”的形式存进 `~/.cache/axline/actions.json`，
 以开始时最前面的应用作为键的一部分。下次运行匹配的目标时，会先重放这些步骤。
 
 - **参数。** 目标里引号中的文字和数字会变成参数，所以 `算 37 乘以 12` 的记录可以用于 `算 906 乘以 7`。
@@ -107,5 +107,5 @@ Jev 是 [TypeSafe](https://typesafe.ai) 的分类模型。规划模型回答之�
   从旧屏幕上读出来的结果、数量或标题永远不会被重放，由规划模型来检查。
 - **不缓存的情况。** 读取内容的运行（`find_text`、`read_visual`、`note`），因为结果会变。
 
-`ocu cache` 列出所有记录及其命中次数；`ocu cache clear` 删除它们。`OCU_CACHE=0` 关闭缓存，
-`OCU_CACHE_FILE` 改变它的位置。基准测试默认关闭缓存，除非设置 `OCU_CACHE=1`。
+`axline cache` 列出所有记录及其命中次数；`axline cache clear` 删除它们。`AXLINE_CACHE=0` 关闭缓存，
+`AXLINE_CACHE_FILE` 改变它的位置。基准测试默认关闭缓存，除非设置 `AXLINE_CACHE=1`。

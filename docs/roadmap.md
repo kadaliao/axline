@@ -2,7 +2,7 @@
 
 **English** · [简体中文](roadmap.zh-CN.md)
 
-Where ocu is going, and in what order. Each item has a plan in [plans/](plans/README.md),
+Where axline is going, and in what order. Each item has a plan in [plans/](plans/README.md),
 written so that one session can implement it.
 
 - [Positioning](#positioning)
@@ -12,21 +12,21 @@ written so that one session can implement it.
 
 ## Positioning
 
-ocu is the macOS operation layer that costs its caller the fewest turns and tokens, plus
+axline is the macOS operation layer that costs its caller the fewest turns and tokens, plus
 a built-in agent that runs on any OpenAI-compatible model.
 
 [agent-desktop](https://github.com/vercel-labs/agent-desktop) is broader: three
-platforms, 75 MCP tools, sessions, traces, sandboxes, a C library, and a large team. ocu
+platforms, 75 MCP tools, sessions, traces, sandboxes, a C library, and a large team. axline
 doesn't try to match that breadth. In the
 [2026-11-16 comparison](benchmarks.md#compared-with-agent-desktop), the same model on
-the same tasks needed, with ocu, about half the time, a third of the tool calls and a
+the same tasks needed, with axline, about half the time, a third of the tool calls and a
 tenth of the input tokens. Both passed every run. The plans below keep that lead and
 close the gaps the comparison showed.
 
-[Orca](https://github.com/stablyai/orca)'s `orca computer` is the closest to ocu in
+[Orca](https://github.com/stablyai/orca)'s `orca computer` is the closest to axline in
 approach: a CLI that reads the accessibility tree as text, runs actions in the
 background by default, and checks what each action did. It is part of a larger app and
-covers three platforms. It hasn't been benchmarked against ocu; what it does better is
+covers three platforms. It hasn't been benchmarked against axline; what it does better is
 listed below.
 
 ## What we keep
@@ -84,9 +84,9 @@ What we don't copy:
 
 - a tool or command per verb: agent-desktop's 75 tools and the JSON envelope on every
   reply, Orca's separate `click`, `set-value`, `type-text`, `press-key`, `hotkey`,
-  `paste-text`, `drag` and so on, and ghost-os's 29 tools. ocu keeps three core tools and
+  `paste-text`, `drag` and so on, and ghost-os's 29 tools. axline keeps three core tools and
   adds actions and fields;
-- private-API element tokens: ocu keeps refs alive in one helper process (Orca uses
+- private-API element tokens: axline keeps refs alive in one helper process (Orca uses
   remote tokens only to find windows on other Spaces; plan 06 lists that as optional);
 - Chrome DevTools access to Electron apps;
 - Windows, Linux and the C library, which agent-desktop, Orca and cua-driver all have;
@@ -95,8 +95,8 @@ What we don't copy:
 - learning by demonstration and shareable recipes (ghost-os). Watching the user needs
   Input Monitoring and an event tap, and recorded steps name elements by role and label
   in the user's language and app version, so they rarely carry over to another Mac.
-  ocu's action cache already replays repeated goals. A small part may still be worth
-  doing with any change to `cli.ts`: an `ocu cache show` that prints a cached task's
+  axline's action cache already replays repeated goals. A small part may still be worth
+  doing with any change to `cli.ts`: an `axline cache show` that prints a cached task's
   steps, so users can read what will be replayed.
 
 ## Plans
@@ -120,7 +120,7 @@ In implementation order.
 | 15 | [Drag, hover, other clicks, element actions and paste](plans/15-pointer-and-paste.md) | P2 | 10, (06, 04) | planned |
 | 11 | [Waiting for a condition](plans/11-waits.md) | P2 | (04) | done |
 | 12 | [Trace recording](plans/12-traces.md) | P2 | 07 | planned |
-| 13 | [Using ocu from the shell](plans/13-cli-sessions.md) | P3 | 09 | planned |
+| 13 | [Using axline from the shell](plans/13-cli-sessions.md) | P3 | 09 | planned |
 
 Dependencies in parentheses help but aren't required. [plans/README.md](plans/README.md)
 describes how to pick up a plan and what to update when it is done.

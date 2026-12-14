@@ -2,7 +2,7 @@
 
 **English** · [简体中文](benchmarks.zh-CN.md)
 
-How ocu is measured, and the numbers for each release. The benchmarks drive real apps on
+How axline is measured, and the numbers for each release. The benchmarks drive real apps on
 the Mac they run on, so close anything you are working in first.
 
 - [Running them](#running-them)
@@ -14,11 +14,11 @@ the Mac they run on, so close anything you are working in first.
 From `core/`:
 
 ```sh
-bun bench/run.ts                          # built-in agent, all tasks (Jev + planner)
-OCU_JEV=0 bun bench/run.ts planner-only   # planner only; the first argument is a label
-bun bench/run.ts smoke notes-new calc-add # selected tasks (or "hard" / "easy")
-bun bench/perf.ts <label>                 # the helper alone: observe / act / screenshot times
-bun bench/mcp-perf.ts <label>             # MCP tool calls as a caller sees them: time and reply size
+bun bench/run.ts                           # built-in agent, all tasks (Jev + planner)
+AXLINE_JEV=0 bun bench/run.ts planner-only # planner only; the first argument is a label
+bun bench/run.ts smoke notes-new calc-add  # selected tasks (or "hard" / "easy")
+bun bench/perf.ts <label>                  # the helper alone: observe / act / screenshot times
+bun bench/mcp-perf.ts <label>              # MCP tool calls as a caller sees them: time and reply size
 ```
 
 - **Tasks** are in `core/bench/tasks.ts`. Each one puts an app into a known state, runs
@@ -28,9 +28,9 @@ bun bench/mcp-perf.ts <label>             # MCP tool calls as a caller sees them
 - **Results** are saved to `core/bench/results/`, which git ignores. The summary gives
   pass rate, planner calls per task and the time split: observe, model, waits and
   actions.
-- **The action cache** is off unless `OCU_CACHE=1`, so the models are measured, not the
+- **The action cache** is off unless `AXLINE_CACHE=1`, so the models are measured, not the
   replays.
-- `OCU_SETTLE_LOG=1` prints, for every wait for the screen, how long it took and when the
+- `AXLINE_SETTLE_LOG=1` prints, for every wait for the screen, how long it took and when the
   change first showed. Use it when tuning the waits in `screen.ts`.
 
 When you report numbers, give the machine, the macOS version, the model, and a run of the
@@ -82,6 +82,8 @@ Most of the gain is fewer planner round trips (a batch that ends in a locally ch
 45 s.
 
 ## Compared with agent-desktop
+
+axline was still called ocu when these runs were made, and the tables keep that name.
 
 On 2026-11-16 the same model drove the same tasks through ocu's MCP server and through
 [agent-desktop](https://github.com/vercel-labs/agent-desktop)'s, on one Mac (MacBook Pro,
