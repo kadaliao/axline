@@ -20,7 +20,7 @@ import { z } from "zod";
 import { MacDriver, render, type Observation } from "./driver.ts";
 import { runTask } from "./agent.ts";
 import { VERSION } from "./version.ts";
-import { actReply, describe, runSteps, runWait, settle, shape, type StepResult } from "./screen.ts";
+import { actReply, describe, quitLine, readFollowing, runSteps, runWait, settle, shape, type StepResult } from "./screen.ts";
 
 const driver = new MacDriver();
 const env = process.env;
@@ -40,6 +40,7 @@ const INSTRUCTIONS = `Drive macOS apps through their accessibility tree. The loo
        - e2 Button "AC"                       gone: don't use e2 any more
    - otherwise the full screen (another window, a big change, and every few replies): use only refs in it.
    State follows the label: [checked], [selected], [mixed], [disabled]; = "..." is a field's current value.
+   A SecureTextField is a password field: its text is never shown, [filled] when it holds some. Type into it only with its ref.
    A "dialog open" line under the window means a sheet or alert is up: its controls are listed first; deal with it first.
 3. Batch predictable steps with act{..., then:[...]} (e.g. typing a number on a keypad).
 Picking an action:
@@ -60,6 +61,7 @@ When stuck:
 - "unknown ref": that element is no longer on screen; pick one from the latest reply.
 - Element missing or the list is sparse (canvas, games, some web views): ${hasVision ? "click_visual{target} / read_visual{question}, or " : ""}screenshot, then click_at{x,y} with the screen point it tells you how to compute.
 - Errors about Accessibility permission or a locked screen: stop and tell the user; retrying won't help.
+- An error starting "refused:" says what was refused and why; nothing was done. Follow what it says; don't retry it.
 Finish by checking the result in the latest reply rather than assuming the action worked.`;
 
 const server = new McpServer({ name: "axline", version: VERSION }, { instructions: INSTRUCTIONS });
@@ -76,12 +78,22 @@ const show = (o: Observation, waited = false) => {
   return r.text;
 };
 
-/** One read of the caller's app. If it was quit (cmd+q), follow whatever is in front now instead of reporting "app not running". */
+let quit: string | undefined;  // the caller's app, when a read during the current call found it gone
+/**
+ * One read of the caller's app. If it was quit (cmd+q), follow whatever is in front now instead of reporting "app not
+ * running", and remember which app went: the reply says so (quitLine).
+ */
 async function read(quiet: boolean): Promise<Observation> {
-  const o = await driver.observe(lastApp, { quiet });
-  if (lastApp && o.error?.startsWith("app not running")) { lastApp = undefined; return driver.observe(undefined, { quiet }); }
-  return o;
+  const r = await readFollowing((app, o) => driver.observe(app, o), lastApp, quiet);
+  if (r.quit) { quit = r.quit; lastApp = undefined; }
+  return r.obs;
 }
+/** The screen part of a reply, after the line saying the caller's app quit, when it did during this call. */
+const withQuit = (o: Observation, screen: string) => {
+  const q = quit;
+  quit = undefined;
+  return q ? `${quitLine(q, o)}\n${screen}` : screen;
+};
 /**
  * Re-read until the UI stops changing (window opened, page loaded). A web page often takes a few hundred ms to
  * start navigating, so an unchanged screen is watched a while before concluding the action did nothing: a false
@@ -116,7 +128,7 @@ async function run(a: any): Promise<StepResult> {
 }
 server.tool("act",
   "Perform one action, then return what changed on screen (see the server instructions; first time or after a big change, the full screen). " +
-  "press{ref, extend?} (on a row or file: select it; extend adds to selection) | open{ref} double click: open a file, folder or row | set_value{ref,text} | type{text, ref?} (ref = insert into that field) | key{key, repeat?} e.g. \"cmd+shift+g\", \"return\" | scroll{ref?, direction, amount?} | " +
+  "press{ref, extend?} (on a row or file: select it; extend adds to selection) | open{ref} double click: open a file, folder or row | set_value{ref,text} | type{text, ref?} (ref = insert into that field; a password field needs it) | key{key, repeat?} e.g. \"cmd+shift+g\", \"return\" | scroll{ref?, direction, amount?} | " +
   "open_app{name} | open_url{url} | menu{path:[\"File\",\"New Folder\"]} | find_text{text} search the whole window, incl. off-screen text | " +
   "wait{text?, gone?, ref?, state?, timeout?} until the text shows (gone: goes) or ref is \"enabled\"/\"checked\"/\"selected\"; timeout in s, default 30, max 120 | " +
   "click_at{x,y} global screen point. Keyboard actions bring the observed app forward first. " +
@@ -125,12 +137,13 @@ server.tool("act",
   { ...one, then: z.array(z.object(one)).optional().describe("more actions to run right after, in order, with refs you already have (e.g. a run of keypad presses). " +
     "After a step that changes the screen the batch waits for it to settle; a later step whose element has gone stops the batch with \"unknown ref\". Stops at the first error or unmet wait") },
   async ({ then, ...a }) => {
+    quit = undefined;
     const steps = [a, ...(then ?? [])];
     const { results, screen } = await runSteps(steps, run, (before) => settled(before, true), lastObs && shape(lastObs));
     if (!then?.length && a.action === "find_text") return text(JSON.stringify(results[0]));
     // A batch that ended with a wait replies with the wait's last read: settling again would raise the window.
     const last = results.at(-1)?.obs ?? await settled(screen);
-    return text(actReply(results, steps.length > 1, show(last, steps.slice(0, results.length).every((s) => s.action === "wait"))));
+    return text(actReply(results, steps.length > 1, withQuit(last, show(last, steps.slice(0, results.length).every((s) => s.action === "wait")))));
   });
 
 if (hasVision) server.tool("click_visual", "Screenshot fallback for apps with little accessibility info (canvas, games, some Electron apps): a vision model finds the described element and clicks it.",
@@ -141,8 +154,10 @@ if (hasVision) server.tool("click_visual", "Screenshot fallback for apps with li
     if (shot.error) return text(`screenshot failed: ${shot.error}`);
     const p = await locate(shot, target);
     if (!p) return text(`not found: ${target}`);
+    quit = undefined;
     const res = await driver.act({ action: "click_at", x: p.x, y: p.y });
-    return text(`result: ${JSON.stringify(res)}\n\n${show(await settled(lastObs ? shape(lastObs) : undefined))}`);
+    const now = await settled(lastObs ? shape(lastObs) : undefined);
+    return text(`result: ${JSON.stringify(res)}\n\n${withQuit(now, show(now))}`);
   });
 
 if (hasVision) server.tool("read_visual", "Screenshot fallback: ask a vision model a question about the observed app's window.",

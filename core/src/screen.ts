@@ -263,6 +263,36 @@ export function describe(prev: Observation | undefined, cur: Observation, diffsI
     `every other ref from your last screen is unchanged and still valid.\n${renderHead(cur)}${lines.length ? `\n${lines.join("\n")}` : ""}` };
 }
 
+// ---- Password fields and quit apps ----
+
+/** The role the helper lists password fields with. It never sends their text, only [filled] when they hold some. */
+export const SECURE = "SecureTextField";
+export const REDACTED = "(redacted)";
+/**
+ * A step as logs and traces may keep it: the text of a type or set_value into a password field on `on` (the screen it
+ * was planned on) blanked. The helper never sends a password field's value, so what a step typed is the only copy.
+ */
+export function redactStep<S extends { action: string; ref?: string; text?: string }>(step: S, on?: Observation): S {
+  if (!["type", "set_value"].includes(step.action) || step.text === undefined || !step.ref) return step;
+  const e = on?.elements?.find((x) => x.ref === step.ref);
+  return e?.role === SECURE ? { ...step, text: REDACTED } : step;
+}
+
+/**
+ * One read of the caller's app (`app`, else the frontmost one). When that app is no longer running (it quit, say after
+ * cmd+q), the frontmost app is read instead, and `quit` names the app that went, so the reply can say so rather than
+ * show another app's screen as if it were the same task's.
+ */
+export async function readFollowing(observe: (app?: string, opts?: { quiet?: boolean }) => Promise<Observation>,
+    app: string | undefined, quiet: boolean): Promise<{ obs: Observation; quit?: string }> {
+  const o = await observe(app, { quiet });
+  if (!app || !o.error?.startsWith("app not running")) return { obs: o };
+  return { obs: await observe(undefined, { quiet }), quit: app };
+}
+/** The line an act reply starts its screen with when the app it worked in quit. */
+export const quitLine = (app: string, now: Observation) =>
+  `${app} quit: it is no longer running.${now.app ? ` The screen below is ${now.app}, the app now in front.` : ""}`;
+
 /** An act reply: each step's result (a wait's last read left out: the screen part shows it), then the screen. */
 export const actReply = (results: { obs?: Observation }[], batch: boolean, screen: string) => {
   const rs = results.map(({ obs: _, ...r }) => r);
