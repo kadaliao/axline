@@ -24,6 +24,10 @@ target and version.
 - `core/src/cli.ts` has no `version` or `--version`.
 - `scripts/release.sh` takes the version from its argument or `git describe` and doesn't
   check it against `package.json`.
+- The two places to bump are also spelled out in `docs/releasing.md` (checklist step 2)
+  and in `AGENTS.md` ("Change both").
+- `core/tsconfig.json` has no `resolveJsonModule`, which `tsc` needs to typecheck a JSON
+  import.
 
 ## Plan
 
@@ -41,14 +45,16 @@ target and version.
    (`.github/workflows/native-e2e.yml`). Plan 04 gives ocu a local end-to-end suite that
    could run the same way later.
 2. **One source for the version.** `mcp.ts` reads it from `core/package.json` (a JSON
-   import works with `bun build --compile`).
+   import works with `bun build --compile`). Add `resolveJsonModule` to
+   `core/tsconfig.json`.
 3. **`ocu version` and `ocu --version`** print `ocu <version> (<arch>, helper <path>)`.
    `ocu doctor` prints the same line first.
 4. **Release guard.** `scripts/release.sh` fails when its tag isn't `v` plus the
    `package.json` version.
 5. Update the docs that ask for a version: the README commands table, troubleshooting
    ("Reporting a bug"), CONTRIBUTING, the bug report template and SECURITY. Use
-   `ocu --version` everywhere.
+   `ocu --version` everywhere. Also make `docs/releasing.md` and `AGENTS.md` name
+   `package.json` as the one place to bump, and mention CI in CONTRIBUTING.
 
 ## Done when
 
