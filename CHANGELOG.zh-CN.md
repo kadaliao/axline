@@ -46,6 +46,7 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 - 对已打开菜单里的菜单项使用 `click_at` 时，点到的就是这个菜单项。以前如果要先把窗口提到前面，菜单会被关掉，点击落在菜单下面的窗口上。
 - 发布版的 `axline` 重新只要求 macOS 13，和 README 说的一致。0.7.1 和 0.8.0 的 arm64 版（只查了这两个）要求 macOS 26，因为它们用的 Bun 运行时取自构建机上的 Bun（Homebrew 按 macOS 26 编译的）；helper 不受影响。现在发布版用 Bun 官方发布的运行时，哪个可执行文件要求的 macOS 比 helper 新，构建就会停下。
+- 规划模型的回复不是合法 JSON 时，内置 agent 会把这条回复发回去，让它重发。此前只是把同样的问题再问一遍，`deepseek-chat` 会给出同样的坏回复，任务以 `planner returned no JSON action` 结束。
 - `install.sh` 遇到本身是链接、指向别处的目录时不再动它。把 `~/.local/share/ocu` 链接到 Homebrew 那份安装的机器上，0.8.0 的安装脚本会把 Homebrew 目录里的文件换成链接；现在它会说明这个目录由别处管理，`~/.local/share/axline` 是这种链接时也拒绝往里安装。
 
 ## [0.8.0] - 2026-12-14

@@ -75,6 +75,9 @@ needed macOS 26; this one runs on macOS 13 again.
   and 0.8.0 (the two that were checked) needed macOS 26, because they took the Bun runtime
   from the build Mac's own Bun (a Homebrew build for macOS 26); the helper was not affected. Releases now use Bun's published runtimes,
   and the build stops if a binary needs a newer macOS than the helper.
+- The built-in agent shows the planner its reply when that reply isn't valid JSON, and asks
+  for it again. Before, it asked the same question once more, `deepseek-chat` sent the same
+  broken reply, and the run ended with `planner returned no JSON action`.
 - `install.sh` leaves a folder alone when it is a link to somewhere else. With
   `~/.local/share/ocu` linked to Homebrew's copy, 0.8.0's installer replaced the files
   inside Homebrew's folder with links; it now says the folder is managed from there, and

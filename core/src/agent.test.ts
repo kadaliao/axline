@@ -615,7 +615,8 @@ describe("loop guards", () => {
 
 describe("decide", () => {
   // Planner and Jev judge behind a fake fetch; nothing leaves the machine.
-  async function withFetch(planReply: string, jev: "hang" | number, f: (calls: { planner: number; jevAborted: boolean }) => Promise<void>) {
+  type PlanReply = string | ((call: number, messages: { role: string; content: string }[]) => string);
+  async function withFetch(planReply: PlanReply, jev: "hang" | number, f: (calls: { planner: number; jevAborted: boolean }) => Promise<void>) {
     const saved = { fetch: globalThis.fetch, key: process.env.TYPESAFE_API_KEY, jev: process.env.AXLINE_JEV, oldJev: process.env.OCU_JEV };
     const calls = { planner: 0, jevAborted: false };
     process.env.TYPESAFE_API_KEY = "test"; delete process.env.AXLINE_JEV; delete process.env.OCU_JEV;  // Jev on, under either name
@@ -625,7 +626,8 @@ describe("decide", () => {
         return new Promise((_, rej) => init.signal!.addEventListener("abort", () => { calls.jevAborted = true; rej(new Error("aborted")); }));
       }
       calls.planner++;
-      return Response.json({ choices: [{ message: { content: planReply } }] });
+      const content = typeof planReply === "string" ? planReply : planReply(calls.planner, JSON.parse(String(init.body)).messages);
+      return Response.json({ choices: [{ message: { content } }] });
     }) as typeof fetch;
     try { await f(calls); } finally {
       globalThis.fetch = saved.fetch;
@@ -655,6 +657,29 @@ describe("decide", () => {
       const r = await decide("goal", ["earlier step -> ok"], screen);
       expect(calls.planner).toBe(1);
       expect(r.steps.length).toBe(2);
+    });
+  });
+
+  // The reply deepseek-chat sent for bench task finder-utilities, the same on each ask: one quote too many.
+  const BROKEN = '{"action":"menu","path":["Go","Applications"]"}';
+  test("a reply that isn't valid JSON is shown to the planner, which is asked to send it again", async () => {
+    const asked: { role: string; content: string }[][] = [];
+    await withFetch((n, messages) => { asked.push(messages); return n === 1 ? BROKEN : '{"action":"menu","path":["Go","Applications"]}'; }, 0, async (calls) => {
+      const r = await decide("goal", [], screen);
+      expect(r.steps).toEqual([{ action: "menu", path: ["Go", "Applications"] }]);
+      expect(calls.planner).toBe(2);
+    });
+    expect(asked[0].map((m) => m.role)).toEqual(["system", "user"]);
+    expect(asked[1].map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(asked[1].slice(0, 2)).toEqual(asked[0]);
+    expect(asked[1][2].content).toBe(BROKEN);
+    expect(asked[1][3].content).toContain("not valid JSON");
+  });
+
+  test("a planner that keeps sending broken JSON ends the turn with an error, after a bounded number of calls", async () => {
+    await withFetch(BROKEN, 0, async (calls) => {
+      await expect(decide("goal", [], screen)).rejects.toThrow("planner returned no JSON action");
+      expect(calls.planner).toBe(4);  // ask, ask with the reply shown, and decide's one retry of both
     });
   });
 });

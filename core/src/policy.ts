@@ -161,7 +161,12 @@ export function parseSteps(text: string): Step[] {
 }
 
 // Tier 2: any OpenAI-compatible chat model (DeepSeek by default).
-async function planner(messages: Msg[], signal?: AbortSignal): Promise<Step[]> {
+// What the planner is told when its reply held no JSON action. deepseek-chat sometimes sends broken JSON
+// ({"action":"menu","path":["Go","Applications"]"}) and, at temperature 0, sends it again when asked the same thing:
+// on 2026-12-15 that ended bench task finder-utilities in 4 of 9 runs, on 0.8.0 as well. So the second try shows
+// it the reply.
+const NOT_JSON = "That reply was not valid JSON, so nothing was done. Send the same action(s) again as valid JSON and nothing else.";
+async function planner(messages: Msg[], signal?: AbortSignal, again = true): Promise<Step[]> {
   const base = setting("AXLINE_BASE_URL") ?? "https://api.deepseek.com";
   const r = await fetch(`${base}/chat/completions`, {
     method: "POST", signal,
@@ -172,8 +177,9 @@ async function planner(messages: Msg[], signal?: AbortSignal): Promise<Step[]> {
   const data = (await r.json()) as any;
   const text: string = data.choices[0].message.content ?? "";
   const steps = parseSteps(text);
-  if (!steps.length) throw new Error(`planner returned no JSON action: ${text.slice(0, 200)}`);
-  return steps;
+  if (steps.length) return steps;
+  if (again && text.trim()) return planner([...messages, { role: "assistant", content: text }, { role: "user", content: NOT_JSON }], signal, false);
+  throw new Error(`planner returned no JSON action: ${text.slice(0, 200)}`);
 }
 
 /** Jev as a fast yes/no judge: probability that the goal is already achieved on this screen. */
