@@ -8,7 +8,7 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 ### 新增
 
-- `wait` 操作，可以单独用，也可以放进批量：`wait{text}` 等一段文字出现，加 `gone: true` 等它消失，`wait{ref, state}` 等一个元素变成可用、勾选或选中。它只做静默读取，应用或窗口还没出现时会继续读，超过 `timeout` 秒（默认 30，最多 120）就放弃并返回 `met: false`。见[等待某个条件](docs/concepts.zh-CN.md#等待某个条件)。
+- `wait` 操作，可以单独用，也可以放进批量：`wait{text}` 等一段文字出现，加 `gone: true` 等它消失，`wait{ref, state}` 等一个元素变成可用、勾选或选中。它只做静默读取，应用或窗口还没出现时会继续读，超过 `timeout` 秒（默认 30，最多 120）就放弃并返回 `met: false`。内置 agent 的规划模型也能用它；`wait` 永远不算目标达成的证据。见[等待某个条件](docs/concepts.zh-CN.md#等待某个条件)。
 
 ## [0.7.1] - 2026-11-16
 

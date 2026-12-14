@@ -140,6 +140,8 @@ again and again, or sleeping, send a `wait`:
 - When the timeout runs out, `met` is `false` and a note says that the steps before the
   wait did run, so they aren't done twice. In a batch, the steps after an unmet wait
   don't run.
+- For the built-in agent, a wait that is met is never proof that the goal is achieved,
+  and one that runs out is reported to the planner instead of failing the run.
 
 ## Change replies
 

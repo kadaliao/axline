@@ -15,6 +15,7 @@ screen format or tool behavior; such changes are listed under **Changed**.
   `gone: true` once it goes, and `wait{ref, state}` once an element is enabled, checked
   or selected. It only reads (quietly), keeps reading while the app or window is not up
   yet, and gives up after `timeout` seconds (default 30, at most 120) with `met: false`.
+  The built-in agent's planner can use it too; a wait is never proof that a goal is met.
   See [waiting for a condition](docs/concepts.md#waiting-for-a-condition).
 
 ## [0.7.1] - 2026-11-16

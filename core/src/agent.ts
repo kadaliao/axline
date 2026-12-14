@@ -1,7 +1,8 @@
 import { MacDriver, type Element, type Observation } from "./driver.ts";
 import { decide as planDecide, type ActStep, type Expect, type Step } from "./policy.ts";
+import type { WaitFor } from "./screen.ts";
 import { ask, locate, VISION_MAX } from "./vision.ts";
-import { bigChange, changes, changesUI, gapAfter, has, isBrowser, norm, settle, shape, textOf, waits } from "./screen.ts";
+import { bigChange, changes, changesUI, gapAfter, has, isBrowser, norm, runWait, settle, shape, textOf, waits } from "./screen.ts";
 import * as cache from "./cache.ts";
 
 /** What the loop needs from the helper. Callers that already run one (the MCP server) pass it in; tests pass a fake. */
@@ -111,7 +112,7 @@ export function unseenClaim(summary: string, goal: string, now: Observation, his
 
 // After the screen changed, a batch goes on with steps that don't point at an element of the old screen, and with
 // those whose element is still there unchanged (kept() below); anything else waits for the planner to look.
-const REFLESS = new Set(["key", "type", "menu", "open_app", "open_url", "find_text", "read_visual", "note", "done"]);
+const REFLESS = new Set(["key", "type", "menu", "open_app", "open_url", "find_text", "read_visual", "wait", "note", "done"]);
 const needsLook = (step: any) => typeof step.ref === "string" || !REFLESS.has(step.action);
 // Tab moves focus through fields of a screen the planner hasn't seen yet (a find bar, a dialog): that guesses its
 // layout, so after a screen change it waits for a look like a step with a ref.
@@ -185,6 +186,8 @@ async function replay(driver: Driver, cached: cache.CachedStep[], say: Say, reco
     steps.push(s);
     log(`[cache] ${fmtTime(s)}ms ${JSON.stringify(step)}${res.target ? ` [${res.target}]` : ""} -> ${res.error ?? "ok"}`);
     if (res.error) break;
+    // A wait's last read is a screen seen during the replay: text that was on it is no proof for done (confirmed).
+    if (res.obs) seen.push(res.obs);
     say(`${JSON.stringify(step)} -> ok`, actKey(step, obs));
     noteTyping(typed, step);
     record.push(c);
@@ -195,8 +198,11 @@ async function replay(driver: Driver, cached: cache.CachedStep[], say: Say, reco
   return { n, seen, before, typed };
 }
 
-/** Screenshot fallback actions run here; everything else goes straight to the driver. */
-async function perform(driver: Driver, step: Step): Promise<{ ok?: boolean; error?: string; target?: string; via?: string; note?: string }> {
+/** A wait step: quiet reads of the frontmost app until its condition holds (screen.ts waitFor). */
+const waitStep = (driver: Driver, step: WaitFor, on?: Observation) => runWait(() => driver.observe(undefined, { quiet: true }), step, on);
+
+/** Screenshot fallback actions and waits run here; everything else goes straight to the driver. */
+async function perform(driver: Driver, step: Step): Promise<{ ok?: boolean; error?: string; target?: string; via?: string; note?: string; obs?: Observation }> {
   if (step.action === "click_visual") {
     const shot = await driver.screenshot(VISION_MAX);
     if (shot.error) return { error: shot.error };
@@ -211,6 +217,8 @@ async function perform(driver: Driver, step: Step): Promise<{ ok?: boolean; erro
     return { ok: true, via: "vision", note: await ask(shot, step.question) };
   }
   if (step.action === "note") return { ok: true };
+  // In a replay a wait that isn't met stops it like an error: the planner takes over from the screen as it is.
+  if (step.action === "wait") { const w = await waitStep(driver, step); return w.met ? { ok: true, obs: w.obs } : { error: w.error ?? w.note, obs: w.obs }; }
   return driver.act(step as ActStep);
 }
 
@@ -363,6 +371,29 @@ export async function runTask(goal: string, opts: { maxSteps?: number; log?: (s:
           break;
         }
         if (k === 0) lastAct = { key: same, screen };
+        if (step.action === "wait") {
+          const w = await waitStep(driver, step, plan);
+          const s = push({ step, ...(w.met ? {} : { error: w.error ?? "not met" }) }, { wait_ms: wait + lap() });
+          const line = `${key} -> ${w.error ?? (w.met ? `met after ${w.waited_ms} ms` : `${w.note} (waited ${+(w.waited_ms! / 1000).toFixed(1)} s)`)}`;
+          say(line, same);
+          log(`[${i}] ${tier} ${fmtTime(s)}ms ${line}`);
+          if (!w.met) {
+            // Not met tells the planner; it doesn't fail the run. Plan on the wait's last read: it is fresh, and the
+            // whole timeout was watched. The rest of the batch counted on the condition, so it doesn't run.
+            if (w.obs) { obs = w.obs; unsettled = false; }
+            break;
+          }
+          const at = step.ref ? cache.nthOf(plan, step.ref) : null;
+          if (step.ref && !at) cacheable = false;
+          else record.push({ step: Object.fromEntries(Object.entries(step).filter(([k]) => k !== "ref")), ...(at ?? {}) });
+          // The wait's last read is a screen seen during the batch, so a text it found is no proof for done{expect}
+          // (confirmed() wants text that was on none of them): a met wait never finishes a goal by itself.
+          cur = w.obs!; seen.push(cur); stale = false;
+          if (shape(cur) !== before) unsettled = false;
+          refsOk = false;  // the screen may have changed while waiting: later ref steps run only on kept elements
+          noteTyping(typed, step);
+          continue;
+        }
         // The screen this step runs on, for the wait after it: re-read it when typing changed it since the last read,
         // or that change would pass for this step's effect.
         if (changesUI(step) && stale && !unsettled) { cur = await read(true); stale = false; }

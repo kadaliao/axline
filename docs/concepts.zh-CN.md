@@ -117,6 +117,7 @@ bundle id（`com.apple.calculator`）都可以。ocu 会把这个应用的窗口
   `did not change while waiting`。
 - 超时后 `met` 是 `false`，附带一句说明：`wait` 之前的步骤已经执行过了，免得被做两遍。
   在批量里，没等到的 `wait` 后面的步骤不会执行。
+- 对内置 agent 来说，等到了的 `wait` 永远不能证明目标已经达成；超时的 `wait` 会告诉规划模型，而不会让这次运行失败。
 
 ## 变化回复
 
