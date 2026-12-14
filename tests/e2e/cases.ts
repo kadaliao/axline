@@ -184,7 +184,7 @@ export const cases: Case[] = [
     await t.expectLog(/^table scrolled to Row \d+$/);
     await t.find("Row", /^Row ([3-9]\d|1\d\d)$/);  // rows further down are listed now
   } },
-  { name: "find_text: a row that isn't listed", xfail: { why: "the hit's context is cut at 30 texts and can lose the hit itself" }, run: async (t) => {
+  { name: "find_text: a row that isn't listed", run: async (t) => {
     await t.act({ action: "find_text", query: "Row 150" });
     t.check(t.reply.note?.includes("Row 150"), "the reply doesn't contain Row 150");
   } },

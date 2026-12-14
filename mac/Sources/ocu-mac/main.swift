@@ -375,6 +375,9 @@ func findText(_ query: String) -> [String: Any] {
       for a in ancestors.suffix(3).reversed() {
         var ctx: [String] = []
         texts(a, 0, &ctx)
+        // A big ancestor's texts are cut at 30 before the hit itself is reached (the fixture's table gave Rows
+        // 1 to 30 for "Row 150"): keep the closer context then.
+        if !ctx.contains(l) { break }
         var seen = Set<String>()
         joined = ctx.filter { seen.insert($0).inserted }.joined(separator: " | ")
         if joined.count >= l.count + 30 { break }
