@@ -1,6 +1,6 @@
 # 08. Homebrew and Intel builds
 
-- **Status:** in progress (the workflow has not run yet; see [Outcome](#outcome))
+- **Status:** in progress (0.9.0 has both archives and the formula; the workflow's draft step has not run; see [Outcome](#outcome))
 - **Priority:** P1. Installing is the first thing every new user hits.
 - **Depends on:** 02 (version command, release guard)
 - **Size:** one session
@@ -157,11 +157,19 @@ In progress. Done in this branch:
   seen the draft, and nobody can check it against unsigned, un-notarized archives that
   are verified by `sha256` anyway. Revisit with notarization.
 
+0.9.0 (2026-12-15) was the first release with both archives. Its tag push started the
+workflow three times and none got a hosted macOS runner (two waited 15 minutes and were
+cancelled by GitHub, the third was cancelled by hand), so the archives were built with
+`scripts/release.sh` from the tag on a maintainer's Mac and the draft was made with
+`gh release create`, as [releasing](../releasing.md#building-locally) describes. The
+formula was switched at that release: both `sha256` values match `checksums.txt`, and on
+Apple silicon `brew upgrade`, `brew test axline` and `axline --version` passed with the
+new formula; `scripts/bump.py --dry-run` then reported it up to date.
+
 Remaining before `done`:
 
-- A tag push that produces a draft release with both archives and `checksums.txt`
-  (`gh workflow run release.yml` on `master` can prove the checks and builds before that,
-  but not the draft step). `actionlint` was not available, so the workflow is unlinted.
-- The formula switch above, at that release, and `brew install kadaliao/tap/axline &&
-  axline --version && axline doctor` on Apple silicon.
+- A tag push that produces a draft release through the workflow: its `draft` job has never
+  run. (`gh workflow run release.yml` on `master` proved the checks and builds on
+  2026-12-14, but not the draft step.) `actionlint` was not available, so the workflow is
+  unlinted.
 - An Intel Mac: none was available. The x86_64 build was run only under Rosetta.
