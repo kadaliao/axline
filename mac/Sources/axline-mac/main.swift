@@ -11,7 +11,12 @@ import ScreenCaptureKit
 
 let interactiveRoles: Set<String> = ["AXButton", "AXTextField", "AXTextArea", "AXCheckBox", "AXRadioButton",
   "AXPopUpButton", "AXMenuItem", "AXMenuButton", "AXLink", "AXComboBox", "AXSlider", "AXTab", "AXCell", "AXRow",
-  "AXSearchField", "AXStaticText"]
+  "AXSearchField", "AXStaticText", "AXSecureTextField"]
+
+/// A password field. AppKit's report the role AXTextField with this subrole (the fixture's NSSecureTextField, macOS
+/// 26.7), so the role alone doesn't tell. Its value is never shown, searched or compared: with text in it, the
+/// fixture's field answers one U+F79A per character, so even that value tells the password's length.
+func isSecure(_ role: String?, _ subrole: String?) -> Bool { role == "AXSecureTextField" || subrole == "AXSecureTextField" }
 var currentWindow: AXUIElement?
 var currentApp: NSRunningApplication?  // the app we observed; keyboard input is sent to it
 let systemWide = AXUIElementCreateSystemWide()
@@ -61,12 +66,20 @@ struct Node {
   let frame: CGRect?
   let children: [AXUIElement]
   let enabled, selected: Bool?
+  let secure: Bool
+  /// A password field that holds text: all that is kept of its value.
+  let filled: Bool
   init(_ e: AXUIElement) {
     let v = attrs(e, Node.names)
     let s = { (i: Int) in v[i] as? String ?? "" }
-    role = s(0); title = s(1); desc = s(2); value = v[3]; help = s(4); placeholder = s(5)
+    role = s(0); title = s(1); desc = s(2); help = s(4); placeholder = s(5)
     frame = rect(v[6], v[7]); children = v[8] as? [AXUIElement] ?? []
     enabled = v[9] as? Bool; selected = v[10] as? Bool; mark = s(11); subrole = s(12)
+    // The value comes in the same round trip as the role (reading it only for other fields would cost a second call
+    // per node), so a password field's is dropped here, before anything can use it.
+    secure = isSecure(role, subrole)
+    filled = secure && !s(3).isEmpty
+    value = secure ? nil : v[3]
   }
   var label: String { [title, desc, value as? String ?? "", help, placeholder].first { !$0.isEmpty } ?? "" }
 }
@@ -74,17 +87,86 @@ struct Node {
 /// Match the localized name ("计算器"), the bundle file name ("Calculator") or the bundle id.
 func runningApp(_ name: String) -> NSRunningApplication? {
   let n = name.lowercased()
-  let names = { (a: NSRunningApplication) -> [String] in
-    [a.localizedName, a.bundleURL?.deletingPathExtension().lastPathComponent, a.bundleIdentifier].compactMap { $0?.lowercased() } }
   let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
-  return apps.first { names($0).contains(n) } ?? apps.first { names($0).contains { $0.contains(n) } }
+  return apps.first { appNames($0).contains(n) } ?? apps.first { appNames($0).contains { $0.contains(n) } }
+}
+/// The names an app answers to, lowercased: localized name, bundle file name, bundle id.
+func appNames(_ a: NSRunningApplication) -> [String] {
+  [a.localizedName, a.bundleURL?.deletingPathExtension().lastPathComponent, a.bundleIdentifier].compactMap { $0?.lowercased() }
+}
+
+// MARK: - Apps axline refuses
+
+// System processes, never driven. runningApp and frontmostApp only see apps with a Dock icon, which already leaves
+// them out (on macOS 26.7 loginwindow reports .accessory, and WindowServer isn't a running application at all); this
+// keeps a later change to that filter from letting them in, and gives the caller the real reason.
+let systemProcesses: Set<String> = ["loginwindow", "com.apple.loginwindow", "windowserver", "com.apple.windowserver"]
+// The user's list (AXLINE_DENY_APPS: names or bundle ids, comma-separated, matched whole and ignoring case), for
+// password managers, banking apps and the like. Read once: the environment doesn't change while the helper runs.
+let deniedApps: Set<String> = Set((setting("DENY_APPS") ?? "").split(separator: ",")
+  .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })
+
+/// Why axline won't read or use an app known by these names (lowercased), or nil. `shown` names it in the message.
+func refusal(names: [String], shown: String) -> String? {
+  if names.contains(where: systemProcesses.contains) {
+    return "refused: \(shown) is a system process, not an app with windows to use, and axline doesn't drive it. Nothing was read or sent. Name the app you mean, as it appears in the Dock."
+  }
+  if names.contains(where: deniedApps.contains) {
+    return "refused: \(shown) is on the user's list of apps axline must not use (AXLINE_DENY_APPS). Nothing was read or sent. Don't try another way into it; if the task needs this app, tell the user."
+  }
+  return nil
+}
+func refusedApp(_ a: NSRunningApplication) -> String? {
+  refusal(names: appNames(a), shown: a.localizedName ?? a.bundleIdentifier ?? "this app")
+}
+/// For an app given by name, before anything is launched: the name itself, and the bundle it names (a running app, a
+/// bundle id, or an app in the usual folders), so a list of bundle ids also catches a name. Costs nothing without a
+/// user list.
+func refusedName(_ name: String) -> String? {
+  let n = name.trimmingCharacters(in: .whitespaces).lowercased()
+  if let why = refusal(names: [n, n.hasSuffix(".app") ? String(n.dropLast(4)) : n], shown: name) { return why }
+  if deniedApps.isEmpty { return nil }
+  if let a = runningApp(name), let why = refusedApp(a) { return why }
+  let fm = FileManager.default
+  let dirs = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
+              NSHomeDirectory() + "/Applications"]
+  let file = name.hasSuffix(".app") ? name : name + ".app"
+  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name)
+    ?? dirs.map { URL(fileURLWithPath: $0).appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
+  return url.flatMap { refusedBundle($0, shown: name) }
+}
+func refusedBundle(_ url: URL, shown: String) -> String? {
+  let b = Bundle(url: url)
+  let names = [b?.bundleIdentifier, b?.object(forInfoDictionaryKey: "CFBundleName") as? String, url.deletingPathExtension().lastPathComponent]
+  return refusal(names: names.compactMap { $0?.lowercased() }, shown: shown)
+}
+/// The app whose window is at a global point: what the system's hit test says, else the frontmost window there that
+/// takes part in normal window ordering (as in clickBlocked).
+func appAt(_ p: CGPoint) -> (app: NSRunningApplication?, hit: AXUIElement?) {
+  var hit: AXUIElement?
+  if AXUIElementCopyElementAtPosition(systemWide, Float(p.x), Float(p.y), &hit) == .success, let hit {
+    var pid: pid_t = 0
+    AXUIElementGetPid(hit, &pid)
+    return (NSRunningApplication(processIdentifier: pid), hit)
+  }
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+  for info in list {
+    let layer = info[kCGWindowLayer as String] as? Int ?? 0
+    guard layer >= 0, layer < Int(CGWindowLevelForKey(.dockWindow)), (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+          let owner = info[kCGWindowOwnerPID as String] as? pid_t, owner != getpid(),
+          let b = info[kCGWindowBounds as String] as? [String: CGFloat],
+          CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0).contains(p) else { continue }
+    return (NSRunningApplication(processIdentifier: owner), nil)
+  }
+  return (nil, nil)
 }
 
 /// Texts inside an element (e.g. a table row's cells), for labelling rows that have no title of their own.
 func innerText(_ kids: [AXUIElement], depth: Int = 1, into acc: inout [String]) {
   for c in kids {
     if depth > 4 || acc.count >= 3 { return }
-    let v = attrs(c, [kAXRoleAttribute, kAXValueAttribute, kAXChildrenAttribute])
+    let v = attrs(c, [kAXRoleAttribute, kAXValueAttribute, kAXChildrenAttribute, kAXSubroleAttribute])
+    if isSecure(v[0] as? String, v[3] as? String) { continue }  // a password in a row must not become its label
     if ["AXStaticText", "AXTextField"].contains(v[0] as? String ?? ""), let s = v[1] as? String, !s.isEmpty { acc.append(s); continue }
     innerText(v[2] as? [AXUIElement] ?? [], depth: depth + 1, into: &acc)
   }
@@ -102,6 +184,7 @@ struct Target {
   let row: AXUIElement?     // what selects it: the table row it sits in (itself, or up to 3 levels up), a
                             // file item's group in Finder's column, icon and gallery views, or the item itself
                             // when it sits right in a list (NSBrowser)
+  var secure = false        // a password field (isSecure)
 }
 // Refs are stable: an element keeps its number across observes for the helper's whole life, a new element
 // gets a fresh one, and a number is never handed to a different element. This only works for apps that keep
@@ -140,18 +223,21 @@ func item(_ e: AXUIElement, _ n: Node, role: String, label raw: String, web: Boo
   let ref = "e\(number(e))"
   if live[ref] != nil { return nil }  // reached twice in one walk
   let label = oneLine(raw)
-  let r = shown ?? String(role.dropFirst(2)).replacingOccurrences(of: "StaticText", with: "Text")
-  live[ref] = Target(el: e, role: role, info: "\(r) \(label)", web: web, row: row)
+  let r = n.secure ? "SecureTextField" : shown ?? String(role.dropFirst(2)).replacingOccurrences(of: "StaticText", with: "Text")
+  live[ref] = Target(el: e, role: role, info: "\(r) \(label)", web: web, row: row, secure: n.secure)
   var it: [String: Any] = ["ref": ref, "role": r, "label": label]
   // An element mid-animation can report a frame with NaN or infinite numbers, which Int() traps on.
   if let f = n.frame, [f.minX, f.minY, f.width, f.height].allSatisfy({ $0.isFinite && abs($0) < 1e9 }) {
     it["f"] = [Int(f.minX), Int(f.minY), Int(f.width), Int(f.height)]
   }
-  if valueRoles.contains(role), !(n.title.isEmpty && n.desc.isEmpty) {
+  if valueRoles.contains(role), !n.secure, !(n.title.isEmpty && n.desc.isEmpty) {
     let v = (n.value as? String) ?? (n.value as? NSNumber)?.stringValue ?? ""
     if !v.isEmpty && v != raw { it["value"] = oneLine(String(v.prefix(60))) }
   }
-  let st = state(n)
+  var st = state(n)
+  // Without it, typing into a password field would change nothing on the list, and the caller would be told the
+  // action had no effect (and type the password again).
+  if n.filled { st.append("filled") }
   if !st.isEmpty { it["state"] = st }
   return it
 }
@@ -300,9 +386,20 @@ func observe(_ appName: String? = nil, quiet: Bool = false) -> [String: Any] {
   var target: NSRunningApplication? = nil
   if let n = appName, !n.isEmpty {
     target = runningApp(n)
-    if target == nil { return ["error": "app not running: \(n)"] }
+    if target == nil {
+      // Denied or a system process, and not running as an app with a Dock icon: refused all the same, so the caller
+      // doesn't go on to open it.
+      if let why = refusal(names: [n.lowercased()], shown: n) { return ["error": why] }
+      // Running, but without a Dock icon (menu bar extras, agents, the Dock itself): "not running" would be wrong.
+      if let bg = NSWorkspace.shared.runningApplications.first(where: { appNames($0).contains(n.lowercased()) }) {
+        if let why = refusedApp(bg) { return ["error": why] }
+        return ["error": "\(bg.localizedName ?? n) runs only in the background (no Dock icon), and axline reads only apps with a Dock icon. Nothing was read. Name an app that has one."]
+      }
+      return ["error": "app not running: \(n)"]
+    }
   }
   guard let app = target ?? frontmostApp() else { return ["error": "no frontmost app"] }
+  if let why = refusedApp(app) { return ["error": why] }
   currentApp = app
   let root = AXUIElementCreateApplication(app.processIdentifier)
   var els: [[String: Any]] = []
@@ -358,10 +455,12 @@ func findText(_ query: String) -> [String: Any] {
   let q = query.lowercased()
   var hits: [String] = []
   var visited = 0
-  let names = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute, kAXPlaceholderValueAttribute, kAXChildrenAttribute]
+  let names = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXHelpAttribute, kAXPlaceholderValueAttribute,
+    kAXChildrenAttribute, kAXRoleAttribute, kAXSubroleAttribute]
   let read = { (e: AXUIElement) -> (String, [AXUIElement]) in
     let v = attrs(e, names)
-    return (v[0..<5].compactMap { $0 as? String }.first { !$0.isEmpty } ?? "", v[5] as? [AXUIElement] ?? [])
+    let texts = isSecure(v[6] as? String, v[7] as? String) ? [v[0], v[1], v[3], v[4]] : Array(v[0..<5])
+    return (texts.compactMap { $0 as? String }.first { !$0.isEmpty } ?? "", v[5] as? [AXUIElement] ?? [])
   }
   func texts(_ e: AXUIElement, _ depth: Int, _ acc: inout [String]) {
     if depth > 6 || acc.count > 30 { return }
@@ -445,6 +544,7 @@ func captureWindow(_ wid: CGWindowID, size: CGSize, maxSide: Int?) -> CGImage? {
 /// `maxSide` shrinks the image (never enlarges it) so its longer side is at most that many pixels.
 func screenshot(maxSide: Int? = nil) -> [String: Any] {
   guard let app = currentApp ?? frontmostApp() else { return ["error": "no app"] }
+  if let why = refusedApp(app) { return ["error": why] }
   let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
   let mine = list.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == app.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0 }
   let area = { (w: [String: Any]) -> CGFloat in let b = w[kCGWindowBounds as String] as? [String: CGFloat] ?? [:]; return (b["Width"] ?? 0) * (b["Height"] ?? 0) }
@@ -488,6 +588,146 @@ let keyCodes: [String: CGKeyCode] = [
   "return": 36, "enter": 36, "tab": 48, "space": 49, "delete": 51, "backspace": 51, "escape": 53, "esc": 53,
   "forwarddelete": 117, "home": 115, "end": 119, "pageup": 116, "pagedown": 121,
   "left": 123, "right": 124, "down": 125, "up": 126]
+
+// MARK: - Shortcuts axline refuses
+
+/// A key and its modifiers.
+struct Combo { let key: CGKeyCode; let flags: CGEventFlags }
+
+/// "cmd+shift+left" as a key and modifiers, or why it can't be sent. Control and format characters and spaces are
+/// dropped first, so invisible padding can't hide a modifier or the key from the check below. An unknown modifier is
+/// an error: it used to be skipped, so fn+cmd+ctrl+q went out as cmd+ctrl+q.
+func parseCombo(_ raw: String) -> (combo: Combo?, error: String?) {
+  let kept = raw.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) && !CharacterSet.whitespacesAndNewlines.contains($0) }
+  let clean = String(String.UnicodeScalarView(kept)).lowercased()
+  let parts = clean.split(separator: "+").map(String.init)
+  var flags: CGEventFlags = []
+  for m in parts.dropLast() {
+    switch m {
+    case "cmd", "command": flags.insert(.maskCommand)
+    case "shift": flags.insert(.maskShift)
+    case "alt", "option": flags.insert(.maskAlternate)
+    case "ctrl", "control": flags.insert(.maskControl)
+    default: return (nil, "unknown modifier \"\(m)\" in \"\(clean)\": use cmd, shift, option or ctrl. Nothing was sent.")
+    }
+  }
+  guard let k = parts.last.flatMap({ keyCodes[$0] }) else { return (nil, "unknown key") }
+  return (Combo(key: k, flags: flags), nil)
+}
+
+/// As the caller would write it: ctrl+option+shift+cmd+q.
+func comboName(_ c: Combo) -> String {
+  let mods = [(CGEventFlags.maskControl, "ctrl"), (.maskAlternate, "option"), (.maskShift, "shift"), (.maskCommand, "cmd")]
+    .filter { c.flags.contains($0.0) }.map(\.1)
+  let key = [53: "escape", 51: "delete", 36: "return"][Int(c.key)] ?? keyCodes.first { $0.value == c.key }?.key ?? "key \(c.key)"
+  return (mods + [key]).joined(separator: "+")
+}
+
+// For the end-to-end suite only: shortcuts added to the list below (AXLINE_TEST_BLOCK_KEYS, comma-separated), so it can
+// run a refused shortcut through the override with one the fixture handles, instead of locking the Mac. It can only
+// refuse more.
+let testShortcuts: [(combo: Combo, does: String)] = (setting("TEST_BLOCK_KEYS") ?? "").split(separator: ",")
+  .compactMap { parseCombo(String($0)).combo }.map { ($0, "is on AXLINE_TEST_BLOCK_KEYS") }
+
+/// Shortcuts that lock or end the session, or can't be undone, and what they do. A combination is refused when it holds
+/// one of these, extra modifiers included: option+shift+cmd+q logs out without asking, shift+option+cmd+escape force
+/// quits the front app at once (both read from the Apple menu, macOS 26.7). cmd+q stays allowed: agents quit apps,
+/// axline has no quit action, and an app with unsaved work asks first.
+let systemShortcuts: [(combo: Combo, does: String)] = [
+  (Combo(key: 12, flags: [.maskControl, .maskCommand]), "locks the screen, which ends this session until the user unlocks the Mac"),
+  (Combo(key: 12, flags: [.maskShift, .maskCommand]), "logs out of macOS and closes every app (with option, without asking)"),
+  (Combo(key: 53, flags: [.maskAlternate, .maskCommand]), "opens the Force Quit window (with shift, force quits the front app at once)"),
+  (Combo(key: 51, flags: [.maskShift, .maskCommand]), "empties the Trash in Finder, which can't be undone (with option, without asking)"),
+] + testShortcuts
+
+/// The user's override. A setting, not a field of act: under MCP nobody asks the user before a call, so a field the
+/// model can set would be no consent.
+let allowSystemKeys = setting("ALLOW_SYSTEM_KEYS") == "1"
+let otherWay = "Reach the goal another way (a window's close button, a menu item that affects only this app). If the user asked for exactly this, tell them: axline refuses it unless they set AXLINE_ALLOW_SYSTEM_KEYS=1 themselves."
+
+/// What a shortcut would do, when axline refuses to send it; nil when it may be sent.
+func blocked(_ c: Combo) -> String? {
+  allowSystemKeys ? nil : systemShortcuts.first { c.key == $0.combo.key && c.flags.isSuperset(of: $0.combo.flags) }?.does
+}
+func keyRefusal(_ c: Combo) -> String? { blocked(c).map { "refused: \(comboName(c)) \($0). Nothing was sent. \(otherWay)" } }
+
+// Menu glyphs (Carbon's kMenu…Glyph) for keys that have no character: escape, delete left, delete right.
+let glyphKeys: [Int: CGKeyCode] = [27: 53, 23: 51, 10: 117]
+// The same keys as a menu item's character: the symbol AX shows (Force Quit's "⎋"), or the control character an app
+// set as its key equivalent (backspace 0x08 or delete 0x7F for delete, 0x1B for escape).
+let charKeys: [String: CGKeyCode] = ["⎋": 53, "\u{1b}": 53, "⌫": 51, "\u{8}": 51, "\u{7f}": 51, "⌦": 117, "\u{f728}": 117]
+
+/// A menu item's shortcut, nil when it has none, read from the item instead of its title, which is localized. Modifier
+/// bits: shift 1, option 2, control 4, 8 = no command key. Force Quit reports char "⎋", virtual key 53, glyph 27.
+func menuShortcut(_ item: AXUIElement) -> Combo? {
+  let v = attrs(item, [kAXMenuItemCmdCharAttribute, kAXMenuItemCmdVirtualKeyAttribute, kAXMenuItemCmdGlyphAttribute, kAXMenuItemCmdModifiersAttribute])
+  let key = (v[0] as? String).flatMap { charKeys[$0] ?? keyCodes[$0.lowercased()] }
+    ?? (v[1] as? NSNumber).map { CGKeyCode($0.intValue) }
+    ?? (v[2] as? NSNumber).flatMap { glyphKeys[$0.intValue] }
+  guard let key else { return nil }
+  let m = (v[3] as? NSNumber)?.intValue ?? 0
+  var f: CGEventFlags = m & 8 == 0 ? .maskCommand : []
+  if m & 1 != 0 { f.insert(.maskShift) }
+  if m & 2 != 0 { f.insert(.maskAlternate) }
+  if m & 4 != 0 { f.insert(.maskControl) }
+  return Combo(key: key, flags: f)
+}
+
+func parentOf(_ e: AXUIElement) -> AXUIElement? {
+  guard let p = attr(e, kAXParentAttribute), CFGetTypeID(p) == AXUIElementGetTypeID() else { return nil }
+  return (p as! AXUIElement)
+}
+
+/// Whether a menu item is in the Apple menu after Force Quit: Sleep, Restart, Shut Down, Lock Screen, Log Out. Restart
+/// and Shut Down have hidden alternates (option held) that act without asking and have no shortcut to compare, so these
+/// go by position, which holds in any language. The Apple menu is the menu bar's first item.
+func sessionItem(_ item: AXUIElement) -> Bool {
+  guard let menu = parentOf(item), let top = parentOf(menu), let bar = parentOf(top),
+        (attr(bar, kAXRoleAttribute) as? String) == "AXMenuBar",
+        let first = (attr(bar, kAXChildrenAttribute) as? [AXUIElement])?.first, CFEqual(first, top) else { return false }
+  let items = attr(menu, kAXChildrenAttribute) as? [AXUIElement] ?? []
+  let forceQuit = { (e: AXUIElement) in menuShortcut(e).map { $0.key == 53 && $0.flags.isSuperset(of: [.maskAlternate, .maskCommand]) } ?? false }
+  guard let at = items.firstIndex(where: { CFEqual($0, item) }), let fq = items.firstIndex(where: forceQuit) else { return false }
+  return at > fq
+}
+
+/// Why pressing this menu item is refused, or nil.
+func menuRefusal(_ item: AXUIElement, title: String? = nil) -> String? {
+  if allowSystemKeys { return nil }
+  let name = { title ?? (attr(item, kAXTitleAttribute) as? String ?? "") }
+  if let c = menuShortcut(item), let does = blocked(c) {
+    return "refused: the menu item \"\(name())\" has the shortcut \(comboName(c)), which \(does). Nothing was pressed. \(otherWay)"
+  }
+  if sessionItem(item) {
+    return "refused: \"\(name())\" is one of the Apple menu's sleep, restart, shut down, lock screen and log out items, which interrupt or end the user's session. Nothing was pressed. \(otherWay)"
+  }
+  return nil
+}
+/// The menu item a click at this element would press: itself or its parent.
+func menuItemAt(_ hit: AXUIElement) -> AXUIElement? {
+  var node: AXUIElement? = hit
+  for _ in 0..<2 {
+    guard let n = node else { return nil }
+    if (attr(n, kAXRoleAttribute) as? String) == "AXMenuItem" { return n }
+    node = parentOf(n)
+  }
+  return nil
+}
+
+/// Whether key{key} or menu{path} would be refused, without sending or pressing anything. The end-to-end suite checks
+/// the decision on shortcuts that must never be sent for real (lock screen, log out) here first.
+func checkShortcut(_ r: [String: Any]) -> [String: Any] {
+  if let path = r["path"] as? [String] {
+    let (item, err) = menuItem(path)
+    guard let item else { return ["error": err ?? "menu item not found"] }
+    if let why = menuRefusal(item, title: path.last) { return ["refused": why] }
+    return ["ok": true]
+  }
+  let (c, err) = parseCombo(r["key"] as? String ?? "")
+  guard let c else { return ["error": err ?? "unknown key"] }
+  if let why = keyRefusal(c) { return ["refused": why] }
+  return ["ok": true, "key": comboName(c)]
+}
 
 /// Whether the observed window is its app's focused window. Compared by identity, or by title and frame
 /// for apps that hand out new element objects on every read. An app without a real focused window counts
@@ -551,11 +791,11 @@ func postKey(_ code: CGKeyCode, flags: CGEventFlags = []) {
   for (f, k) in mods.reversed() { held.remove(f); post(k, false) }
 }
 
-/// Click a menu item by its title path, e.g. ["前往", "下载"]. Matches titles exactly first, then by prefix.
-func pressMenu(_ path: [String]) -> String? {
-  guard let app = currentApp, !path.isEmpty else { return "no app or empty path" }
+/// The menu item at a title path, e.g. ["前往", "下载"], or why there is none. Matches titles exactly first, then by prefix.
+func menuItem(_ path: [String]) -> (item: AXUIElement?, error: String?) {
+  guard let app = currentApp, !path.isEmpty else { return (nil, "no app or empty path") }
   let root = AXUIElementCreateApplication(app.processIdentifier)
-  guard let bar = attr(root, kAXMenuBarAttribute) else { return "no menu bar" }
+  guard let bar = attr(root, kAXMenuBarAttribute) else { return (nil, "no menu bar") }
   var node = bar as! AXUIElement
   for (i, name) in path.enumerated() {
     var kids = attr(node, kAXChildrenAttribute) as? [AXUIElement] ?? []
@@ -566,10 +806,18 @@ func pressMenu(_ path: [String]) -> String? {
     let titled = kids.map { ($0, (attr($0, kAXTitleAttribute) as? String ?? "").trimmingCharacters(in: .whitespaces)) }
     guard let hit = titled.first(where: { $0.1 == name }) ?? titled.first(where: { !$0.1.isEmpty && $0.1.hasPrefix(name) }) else {
       let options = titled.map(\.1).filter { !$0.isEmpty }.prefix(30).joined(separator: ", ")
-      return "menu item '\(name)' not found; options: \(options)"
+      return (nil, "menu item '\(name)' not found; options: \(options)")
     }
     node = hit.0
   }
+  return (node, nil)
+}
+
+/// Click a menu item by its title path, unless it is refused (menuRefusal).
+func pressMenu(_ path: [String]) -> String? {
+  let (item, err) = menuItem(path)
+  guard let node = item else { return err }
+  if let why = menuRefusal(node, title: path.last) { return why }
   if let f = frame(node) { Overlay.shared.point(at: f, click: true) }
   return AXUIElementPerformAction(node, kAXPressAction as CFString) == .success ? nil : "press failed"
 }
@@ -722,13 +970,34 @@ func insertText(_ el: AXUIElement, _ text: String) -> Bool {
     && (attr(el, kAXValueAttribute) as? String) != before
 }
 
-/// The text field or area that has keyboard focus in the observed app (e.g. Finder's rename field), if any.
-func focusedText() -> (el: AXUIElement, role: String)? {
+/// The element that has keyboard focus in the observed app, if any.
+func focusedElement() -> AXUIElement? {
   guard let app = currentApp, let f = attr(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedUIElementAttribute),
         CFGetTypeID(f) == AXUIElementGetTypeID() else { return nil }
-  let e = f as! AXUIElement
-  let role = attr(e, kAXRoleAttribute) as? String ?? ""
-  return ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"].contains(role) ? (e, role) : nil
+  return (f as! AXUIElement)
+}
+
+/// The text field or area that has keyboard focus in the observed app (e.g. Finder's rename field), if any. Never a
+/// password field: text goes into one only by its ref.
+func focusedText() -> (el: AXUIElement, role: String)? {
+  guard let e = focusedElement() else { return nil }
+  let v = attrs(e, [kAXRoleAttribute, kAXSubroleAttribute])
+  let role = v[0] as? String ?? ""
+  return ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"].contains(role) && !isSecure(role, v[1] as? String) ? (e, role) : nil
+}
+
+/// Whether keyboard focus is on `e`. Compared by identity, or by frame for apps that hand out new element objects.
+func hasFocus(_ e: AXUIElement) -> Bool {
+  guard let f = focusedElement() else { return false }
+  return CFEqual(f, e) || (frame(e).map { $0 == frame(f) } ?? false)
+}
+
+/// The refusal for keys that would go into a password field the caller didn't name by its ref (`named`), or nil.
+func secureFocus(except named: AXUIElement?) -> String? {
+  guard let e = focusedElement() else { return nil }
+  let v = attrs(e, [kAXRoleAttribute, kAXSubroleAttribute])
+  guard isSecure(v[0] as? String, v[1] as? String), !(named.map(hasFocus) ?? false) else { return nil }
+  return "refused: keyboard focus is in a password field (SecureTextField), and axline types into one only when given its ref. Nothing was typed. To fill it in, pass its ref: type{text, ref}; to type somewhere else, press that field first."
 }
 
 /// Whether an element sits in a web page. A listed element says so from the walk that found it; any other
@@ -756,9 +1025,15 @@ func act(_ r: [String: Any]) -> [String: Any] {
   if !AXIsProcessTrusted() && !["open_app", "open_url"].contains(action) { return ["error": noPermission] }
   // Keys and clicks would land on the lock screen (typed text in its password field).
   if screenLockedCached() { return ["error": lockedError] }
+  // Input with no app observed goes to the frontmost app, which may be one the user denied. (An observed app was
+  // checked when it was observed; open_app and open_url check the app they bring up.)
+  if !["open_app", "open_url"].contains(action), let a = currentApp ?? frontmostApp(), let why = refusedApp(a) { return ["error": why] }
   let ref = r["ref"] as? String
   let t = ref.flatMap { live[$0] }
   let el = t?.el
+  // An open menu's items are listed, so a press can reach Lock Screen without menu{path}. Before the overlay, which
+  // would show a click.
+  if let t, t.role == "AXMenuItem", ["press", "open"].contains(action), let why = menuRefusal(t.el) { return ["error": why] }
   var res: [String: Any] = [:]
   if let t { res["target"] = t.info }
   lazy var f = el.flatMap(frame)
@@ -841,15 +1116,27 @@ func act(_ r: [String: Any]) -> [String: Any] {
     // can't tell.
     // A field that a shortcut has just opened may take focus only a little later (Finder's name field
     // ~0.5 s after cmd+shift+n): typing before that lands in the file list, so wait briefly for one.
-    if let el {
+    // A password field gets text only by its ref, and only by the keyboard: insertText reads the value to see whether
+    // it took, and the fixture's field answers AXSelectedText with success and ignores it.
+    if let el, t?.secure == true {
+      AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    } else if let el {
       AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
       if insertText(el, text) { res["via"] = "ax"; break }
+    } else if let why = secureFocus(except: nil) {
+      return ["error": why]
     } else if let f = focusedText() ?? { var g: (el: AXUIElement, role: String)?; waitFor(0.6) { g = focusedText(); return g != nil }; return g }(),
               f.role == "AXTextArea" || !text.contains(where: { $0.isNewline || $0 == "\t" }),
               !inWebArea(f.el), insertText(f.el, text) {
       res["via"] = "ax"; break
     }
     focusTarget()
+    // Keys land wherever focus is now: not in a password field the caller didn't name, and a password not anywhere
+    // else (in the user name field next to it, where it would show).
+    if let why = secureFocus(except: el) { return ["error": why] }
+    if let el, t?.secure == true, !hasFocus(el) {
+      return ["error": "not typed: the password field didn't take keyboard focus, so the text would land in another field. Nothing was typed. Press the field, then type again with its ref."]
+    }
     res["via"] = "keyboard"
     for ch in text.utf16 {
       for down in [true, false] {
@@ -862,21 +1149,12 @@ func act(_ r: [String: Any]) -> [String: Any] {
     }
   case "key":
     // "return", "cmd+n", "cmd+shift+left" ...
-    let parts = (r["key"] as? String ?? "").lowercased().split(separator: "+").map(String.init)
-    var flags: CGEventFlags = []
-    for m in parts.dropLast() {
-      switch m {
-      case "cmd", "command": flags.insert(.maskCommand)
-      case "shift": flags.insert(.maskShift)
-      case "alt", "option": flags.insert(.maskAlternate)
-      case "ctrl", "control": flags.insert(.maskControl)
-      default: break
-      }
-    }
-    guard let k = parts.last.flatMap({ keyCodes[$0] }) else { return ["error": "unknown key"] }
+    let (combo, bad) = parseCombo(r["key"] as? String ?? "")
+    guard let c = combo else { return ["error": bad ?? "unknown key"] }
+    if let why = keyRefusal(c) { return ["error": why] }
     focusTarget()
     let times = max(1, min(50, (r["repeat"] as? Int) ?? 1))
-    for i in 0..<times { if i > 0 { usleep(30_000) }; postKey(k, flags: flags) }
+    for i in 0..<times { if i > 0 { usleep(30_000) }; postKey(c.key, flags: c.flags) }
   case "scroll":
     // Scroll wheel over the element (or the observed window). direction: down/up, amount in pages-ish lines.
     // A table's own frame spans all its rows (mostly off-screen): aim at the visible part of it.
@@ -890,6 +1168,8 @@ func act(_ r: [String: Any]) -> [String: Any] {
     focusTarget()
     let lines = Int32(((r["amount"] as? Int) ?? 10)) * ((r["direction"] as? String) == "up" ? 1 : -1)
     let at = CGPoint(x: area.midX, y: area.midY)
+    // The wheel goes to whatever window is there, which may be a denied app's covering the observed one.
+    if let a = appAt(at).app, let why = refusedApp(a) { return ["error": why] }
     let saved = CGEvent(source: nil)?.location
     CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
     usleep(30_000)
@@ -911,9 +1191,13 @@ func act(_ r: [String: Any]) -> [String: Any] {
     // Global point (top-left origin). Real click; the user's cursor is put back afterwards.
     guard let x = r["x"] as? Double, let y = r["y"] as? Double else { return ["error": "click_at needs x,y"] }
     let pt = CGPoint(x: x, y: y)
-    Overlay.shared.point(at: CGRect(x: x - 12, y: y - 12, width: 24, height: 24), click: true)
     // Same as web clicks: a click during activation gets lost.
     if focusTarget() { usleep(100_000) }
+    // A point can be anywhere: on a denied app's window, or on an open menu's Lock Screen. ~1 ms (clickBlocked).
+    let (owner, hit) = appAt(pt)
+    if let a = owner, let why = refusedApp(a) { return ["error": why] }
+    if let item = hit.flatMap(menuItemAt), let why = menuRefusal(item) { return ["error": why] }
+    Overlay.shared.point(at: CGRect(x: x - 12, y: y - 12, width: 24, height: 24), click: true)
     let saved = CGEvent(source: nil)?.location
     clickAt(pt)
     if let saved { usleep(30_000); CGWarpMouseCursorPosition(saved) }
@@ -925,6 +1209,7 @@ func act(_ r: [String: Any]) -> [String: Any] {
     res["target"] = "Menu " + path.joined(separator: " > ")
   case "open_app":
     let name = r["name"] as? String ?? ""
+    if let why = refusedName(name) { return ["error": why] }
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
     p.arguments = ["-a", name]
@@ -935,6 +1220,7 @@ func act(_ r: [String: Any]) -> [String: Any] {
     var up: NSRunningApplication?
     for _ in 0..<40 { if let a = runningApp(name) { up = a; break }; Thread.sleep(forTimeInterval: 0.2) }
     guard let a = up else { return ["error": "\(name) was launched but is not running (it quit on start or is still loading); retry once with open_app, then report it"] }
+    if let why = refusedApp(a) { return ["error": why] }  // the name led to a denied app refusedName couldn't see
     // Later keystrokes in the same batch must go to this app, not the one observed before: wait until it
     // is in front with a window (a fresh launch shows one only after a moment; an app that opens none gets
     // 1.5 s). An app launched for a background process like this one may stay behind (Chess did), so bring
@@ -955,7 +1241,9 @@ func act(_ r: [String: Any]) -> [String: Any] {
     // without an app name goes by that list and would otherwise bring the previous app back), at most 1.5 s;
     // then until its window shows something new (a new tab or page title), within the second this used to
     // sleep, so the next read doesn't see the old screen.
-    let handler = NSWorkspace.shared.urlForApplication(toOpen: u).flatMap { Bundle(url: $0)?.bundleIdentifier }
+    let handlerURL = NSWorkspace.shared.urlForApplication(toOpen: u)
+    if let h = handlerURL, let why = refusedBundle(h, shown: h.deletingPathExtension().lastPathComponent) { return ["error": why] }
+    let handler = handlerURL.flatMap { Bundle(url: $0)?.bundleIdentifier }
     let appNow = { handler.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first } }
     let titleNow = { () -> String? in appNow().flatMap(frontWindow).flatMap { attr($0, kAXTitleAttribute) as? String } }
     let before = titleNow()
@@ -1162,6 +1450,8 @@ Thread.detachNewThread {
     case "observe": res = observe(req["app"] as? String, quiet: (req["quiet"] as? Bool) == true)
     // max: longest image side in pixels (shrinks only).
     case "screenshot": res = screenshot(maxSide: (req["max"] as? NSNumber)?.intValue)
+    // Decides only: never sends a key or presses an item.
+    case "check_shortcut": res = checkShortcut(req)
     default: res = act(req)
     }
     res["id"] = req["id"] ?? NSNull()
