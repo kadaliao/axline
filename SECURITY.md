@@ -36,7 +36,7 @@ Use GitHub's private reporting, **Security → Report a vulnerability** on the r
 or open <https://github.com/kadaliao/open-computer-use/security/advisories/new>. If that
 doesn't work for you, email kadaliao@gmail.com.
 
-Include the ocu version, your macOS version, how you ran it (CLI, or MCP and which host),
+Include the output of `ocu --version`, your macOS version, how you ran it (CLI, or MCP and which host),
 and steps to reproduce. Remove private content from screen text and screenshots.
 
 The maintainer aims to reply within a week, and will credit you in the release notes
@@ -67,7 +67,7 @@ ocu 以你的权限操作你的 Mac：读取屏幕内容、发送输入，还可
 
 用 GitHub 的私密报告：在仓库的 **Security → Report a vulnerability**，或者直接打开 <https://github.com/kadaliao/open-computer-use/security/advisories/new>。用不了的话，发邮件到 kadaliao@gmail.com。
 
-请写明 ocu 版本、macOS 版本、怎么运行的（命令行，还是 MCP，宿主是哪个），以及复现步骤。屏幕文字和截图里的隐私内容先抹掉。
+请写明 `ocu --version` 的输出、macOS 版本、怎么运行的（命令行，还是 MCP，宿主是哪个），以及复现步骤。屏幕文字和截图里的隐私内容先抹掉。
 
 维护者会尽量在一周内回复。发布说明里会致谢报告人，不想署名可以说一声。
 

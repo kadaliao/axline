@@ -13,7 +13,7 @@
 
 ## 可以帮什么忙
 
-- **报告 bug**，用 bug 反馈模板。写明 ocu 版本、macOS 版本、怎么运行的（命令行，还是 MCP，宿主是哪个）、`ocu doctor` 的输出，以及目标或工具调用。屏幕文字和截图里的隐私内容先抹掉。
+- **报告 bug**，用 bug 反馈模板。写明 `ocu --version` 的输出、macOS 版本、怎么运行的（命令行，还是 MCP，宿主是哪个）、`ocu doctor` 的输出，以及目标或工具调用。屏幕文字和截图里的隐私内容先抹掉。
 - **报告不好用的应用**：你试了什么、屏幕是什么样（`ocu observe <应用>`）、结果怎样。
 - **添加基准任务**，覆盖 ocu 应该能做到的事（见 `core/bench/tasks.ts`）。一个现在还会失败的任务，本身就是有用的贡献。
 - **修复或改进。** 比小修小补大的改动，请先开 issue，商量好做法再动手。计划中的工作在[路线图](docs/roadmap.zh-CN.md)里，每一项在 `docs/plans/` 下都有一份计划。
@@ -57,6 +57,8 @@ bun bench/mcp-perf.ts after         # 改了回复的话，测 MCP 耗时和回�
 ```
 
 先在 `master` 上跑一遍同样的命令，方便对比。把改动前后的数字写进 PR。
+
+**CI**（`.github/workflows/ci.yml`）在每个 PR 和每次推送到 `master` 时运行，用的是 GitHub 托管的 Apple 芯片 Mac：`bun install --frozen-lockfile`、`bun test`、`bun run typecheck`、`bun scripts/check-docs.ts`、`swift build -c release` 和 `ocu --version`。托管机器没法授予辅助功能权限，所以 CI 不操作任何应用；上面 helper 和基准测试的检查仍然在你自己的 Mac 上做。
 
 ## 约定
 

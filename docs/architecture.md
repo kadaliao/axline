@@ -19,7 +19,7 @@ mac/                     Swift helper (ocu-mac), one file
   Sources/ocu-mac/main.swift
 core/                    TypeScript core, run with Bun
   src/
-    cli.ts               ocu run / observe / mcp / doctor / cache
+    cli.ts               ocu run / observe / mcp / doctor / cache / --version
     mcp.ts               MCP server: tools, server instructions, key borrowing
     driver.ts            talks to the helper; ref numbering; text rendering of a screen
     screen.ts            settle, change replies, batches (shared by MCP and the agent)
@@ -28,6 +28,7 @@ core/                    TypeScript core, run with Bun
     cache.ts             action cache
     vision.ts            screenshot fallback (locate and ask)
     doctor.ts            ocu doctor
+    version.ts           ocu --version; the version comes from package.json only
     *.test.ts            unit tests (bun test)
   bench/                 benchmarks (see benchmarks.md)
 scripts/

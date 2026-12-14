@@ -120,11 +120,12 @@ core 把读到的内容转成文字，每次操作后等屏幕稳定，算出变
 
 | 命令 | 作用 |
 | --- | --- |
-| `ocu doctor` | 检查权限，以及规划模型、Jev 和视觉模型的 key 哪些能用 |
+| `ocu doctor` | 先打印版本那一行，再检查权限，以及规划模型、Jev 和视觉模型的 key 哪些能用 |
 | `ocu observe [app]` | 打印一个应用的元素（不指定时读最前面的应用） |
 | `ocu mcp` | 通过 stdio 运行 MCP 服务 |
 | `ocu run "<goal>" [--no-cache]` | 让内置 agent 完成一个目标 |
 | `ocu cache [clear]` | 列出或清空动作缓存 |
+| `ocu --version` | 打印版本号、架构和 helper 路径（也可以写 `ocu version`） |
 
 ## 安全与隐私
 

@@ -58,9 +58,9 @@
 
 用 [bug 报告模板](https://github.com/kadaliao/open-computer-use/issues/new/choose) 开一个 issue，写上：
 
-- ocu 版本（发布版的 tag，源码仓库用 `git rev-parse --short HEAD`）和 macOS 版本；
+- `ocu --version` 的输出（源码运行的话，在 `core/` 里跑 `bun src/cli.ts --version`，再加上 `git rev-parse --short HEAD`）和 macOS 版本；
 - 怎么运行的：命令行，还是 MCP，以及哪个宿主应用；
-- `ocu doctor` 的输出；
+- `ocu doctor` 的输出（第一行就是同样的版本信息）；
 - 目标或者工具调用，以及发生了什么。
 
 屏幕文字、截图和动作缓存里有你屏幕上的内容。贴出来之前，先删掉不想公开的部分。

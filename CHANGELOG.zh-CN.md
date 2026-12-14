@@ -6,6 +6,15 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 ## [未发布]
 
+### 新增
+
+- `ocu --version`（或 `ocu version`）打印 `ocu <版本> (<架构>, helper <路径>)`，`ocu doctor` 第一行也打印这一行。bug 反馈里要填的就是它。
+- 每个 PR 和每次推送到 `master` 都跑 CI：单元测试、类型检查、文档检查和 helper 构建，用 GitHub 托管的 Apple 芯片 Mac。
+
+### 变更
+
+- 版本号只写在 `core/package.json` 里，MCP 服务也从这里读。`scripts/release.sh` 的 tag 和它对不上时，在构建之前就会停下。
+
 ## [0.7.1] - 2026-11-16
 
 修了 `open` 的一个问题，加了 Homebrew formula，并重跑了和 agent-desktop 的对比：同一个模型跑同样的四个任务，ocu 用了 84 秒、29 次工具调用、27 万输入 token，agent-desktop 用了 173 秒、73 次调用、214.5 万 token。详见[基准测试](docs/benchmarks.zh-CN.md#和-agent-desktop-对比)。

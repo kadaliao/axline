@@ -3,6 +3,12 @@
 set -e
 cd "$(dirname "$0")/.."
 VERSION=${1:-$(git describe --tags --always)}
+# core/package.json is the one source of the version; refuse to build an archive whose name says otherwise.
+PKG_VERSION=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' core/package.json)
+if [ "$VERSION" != "v$PKG_VERSION" ]; then
+  echo "release.sh: tag $VERSION does not match core/package.json (version $PKG_VERSION); expected v$PKG_VERSION" >&2
+  exit 1
+fi
 ARCH=$(uname -m)
 OUT=dist/ocu-$VERSION-macos-$ARCH
 rm -rf "$OUT" && mkdir -p "$OUT"

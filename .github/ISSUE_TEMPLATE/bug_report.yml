@@ -11,8 +11,8 @@ body:
     id: version
     attributes:
       label: ocu version / ocu 版本
-      description: Release tag, or `git rev-parse --short HEAD` for a source checkout. / 发布版本号；源码运行的话填 `git rev-parse --short HEAD`。
-      placeholder: "v0.6.0"
+      description: The output of `ocu --version`; for a source checkout, add `git rev-parse --short HEAD`. / 填 `ocu --version` 的输出；源码运行的话再加上 `git rev-parse --short HEAD`。
+      placeholder: "ocu 0.7.1 (arm64, helper /Users/me/.local/share/ocu/ocu-mac)"
     validations:
       required: true
   - type: input

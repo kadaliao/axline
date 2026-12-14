@@ -11,7 +11,7 @@ Notes for coding agents working on this repository. People should start with
 - `core/src/`: the TypeScript core, run with Bun. `cli.ts` (commands), `mcp.ts` (MCP
   server), `driver.ts` (helper client, refs, rendering), `screen.ts` (settle, change
   replies, batches), `agent.ts` (built-in agent), `policy.ts` (planner prompt, model
-  tiers), `cache.ts`, `vision.ts`, `doctor.ts`.
+  tiers), `cache.ts`, `vision.ts`, `doctor.ts`, `version.ts`.
 - `core/bench/`: benchmarks against real apps. `scripts/`: release, install, docs check.
 
 ## Commands
@@ -40,8 +40,8 @@ for it.
 - Comments explain why, and cite measurements where a number came from one.
 - Commits: conventional prefixes with the area as scope, such as `fix(agent):` or
   `perf(helper):`.
-- The version lives in `core/package.json` and in the `McpServer` call in
-  `core/src/mcp.ts`. Change both.
+- The version lives only in `core/package.json`; `version.ts` reads it for the CLI,
+  `doctor` and the MCP server. `scripts/release.sh` refuses a tag that doesn't match it.
 
 ## Planned work
 
