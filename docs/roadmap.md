@@ -114,7 +114,7 @@ In implementation order.
 | 07 | [Password fields and protected apps](plans/07-safety.md) | P1 | 04 | in progress |
 | 08 | [Homebrew and Intel builds](plans/08-distribution.md) | P1 | 02 | in progress |
 | 14 | [Local text recognition for sparse windows](plans/14-local-ocr.md) | P1 | (05, 01) | planned |
-| 16 | [Client setup and an agent skill](plans/16-client-setup-and-skill.md) | P1 | (08) | planned |
+| 16 | [Client setup and an agent skill](plans/16-client-setup-and-skill.md) | P1 | (08) | in progress |
 | 09 | [Per-action results and error codes](plans/09-delivery-and-errors.md) | P2 | 04, 03 | planned |
 | 10 | [Context menus, popovers, menu bar extras, windows](plans/10-surfaces-and-windows.md) | P2 | 04 | planned |
 | 15 | [Drag, hover, other clicks, element actions and paste](plans/15-pointer-and-paste.md) | P2 | 10, (06, 04) | planned |

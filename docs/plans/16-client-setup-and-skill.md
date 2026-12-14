@@ -1,6 +1,6 @@
 # 16. Client setup and an agent skill
 
-- **Status:** planned
+- **Status:** in progress
 - **Priority:** P1. Connecting axline to an agent is the second thing every new user does,
   right after installing it, and today it means copying a snippet and fixing a path by
   hand.
@@ -59,12 +59,59 @@
 
 ## Current state in axline
 
-- `cli.ts` has `run`, `observe`, `mcp`, `doctor` and `cache`. No setup or guide command.
+- `cli.ts` has `run`, `observe`, `mcp`, `doctor`, `cache` and `version` (`--version`). No
+  setup or guide command. `versionLine()` in `version.ts` prints the version, the
+  architecture and the helper; `oldCommandNotice()` in `env.ts` tells a person who ran
+  `ocu` that it is now `axline`.
 - `scripts/install.sh` ends with "Register the MCP server in your agent: command =
   $DEST/axline, args = ["mcp"]".
-- The MCP server instructions are the `INSTRUCTIONS` constant in `mcp.ts`. `docs/mcp.md`
-  repeats them in prose under "Tips for callers".
+- The MCP server instructions are the `INSTRUCTIONS` constant in `mcp.ts`. It is a
+  template: the stuck line names `click_visual` / `read_visual` only when a vision key is
+  set (`hasVision`), so the text the module exports has to be a function of that flag.
+  `docs/mcp.md` repeats them in prose under "Tips for callers".
 - No skill in the repository.
+- **Where the binary is.** Releases are two archives (arm64, x86_64); `install.sh` copies
+  them to `~/.local/share/axline`, and Homebrew keeps them in
+  `/opt/homebrew/Cellar/axline/<version>/libexec`, linked as
+  `/opt/homebrew/opt/axline/bin/axline`. In a compiled Bun binary `process.execPath` is
+  the resolved file, not the link it was started through (checked with Bun 1.4.5: a
+  binary run as `opt/bin/p`, a link to `../libexec/p`, reports `.../libexec/p`), and
+  `process.argv` is `["bun", "/$bunfs/root/<name>", ...]`. So for a Homebrew install
+  `execPath` is the Cellar path that the next `brew upgrade` deletes; setup must map
+  `<prefix>/Cellar/<formula>/<version>/...` back to `<prefix>/opt/<formula>/...`. The
+  same goes for `bun` itself from a checkout (`/opt/homebrew/Cellar/bun/1.4.5/bin/bun`).
+
+## What the clients do today
+
+Checked on 2026-12-14 on this Mac, in scratch folders (`HOME`, `CLAUDE_CONFIG_DIR`,
+`CODEX_HOME` and `XDG_*` pointed there):
+
+- **Claude Code 2.1.346.** `claude mcp add [-s local|user|project] <name> -- <cmd...>`
+  writes `mcpServers.<name>` with `type: "stdio"` into `~/.claude.json`, or
+  `$CLAUDE_CONFIG_DIR/.claude.json`, and keeps a copy in `backups/`. The default scope is
+  `local`, which ties the server to the folder setup ran in; a desktop tool belongs in
+  `user`. Adding a name that exists fails ("already exists in user config"), so a
+  changed path needs `claude mcp remove` first.
+- **Codex 0.172.0.** `codex mcp add <name> -- <cmd...>` writes `[mcp_servers.<name>]`
+  with `command` and `args` to `$CODEX_HOME/config.toml`, but it rewrites the file and
+  drops comments (a trailing `# comment` on another server's line was lost). `codex mcp
+  list` and `codex mcp get <name> --json` read it back.
+- **opencode 1.19.6** is what is installed here, not 2.x. Its `mcp add` has no
+  `--global` (it prints its usage and fails); with a name and a command after `--` it
+  writes `mcp.<name>` into the global config (`$XDG_CONFIG_HOME/opencode/opencode.json`,
+  else `opencode.jsonc`) with jsonc-parser, keeping comments. 2.5.1's `add.ts` takes
+  `--global` and always writes `mcp.servers.<name>`. Both replace an existing entry
+  whole (a user's `environment` or `enabled` would go) and neither keeps a backup.
+- **Gemini CLI** (v0.73.0 docs, `docs/tools/mcp-server.md`; not installed here):
+  `mcpServers.<name>` with `command`, `args`, `env` in `~/.gemini/settings.json`;
+  `gemini mcp add` defaults to the project's `.gemini/settings.json`.
+- **Cursor** (not installed here): `mcpServers.<name>` with `command`, `args`, `env` in
+  `~/.cursor/mcp.json`. Its docs page (`cursor.com/docs/context/mcp`) now redirects to
+  `docs.grok.com/build/agents-window/mcp`, which still names `~/.cursor/mcp.json`.
+- **Claude Desktop**: `mcpServers.<name>` with `command`, `args` in
+  `~/Library/Application Support/Claude/claude_desktop_config.json`
+  ([connect local servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers));
+  it reads the file only when it starts.
 
 ## Plan
 
@@ -74,16 +121,24 @@
    - The command written is the running binary (`process.execPath` for a release build,
      `bun` plus the absolute path of `mcp.ts` from a checkout), so the path is always
      right.
-   - Claude Code: run `claude mcp add axline -- <path> mcp` (with `--scope user` when asked)
-     rather than editing `~/.claude.json` behind its back.
-   - opencode: `opencode mcp add axline --global -- <path> mcp` when `opencode` is on
-     `PATH` (it writes `mcp.servers.axline` into the global config itself, see `add.ts` in
-     `packages/cli/src/commands/handlers/mcp/`); otherwise edit
-     `~/.config/opencode/opencode.json` or `.jsonc`, keeping comments, in the format the
-     file already uses (`mcp.servers` or 1.x `mcp`).
-   - Codex: `~/.codex/config.toml` (or `$CODEX_HOME`), `[mcp_servers.axline]`. Cursor:
-     `~/.cursor/mcp.json`. Claude Desktop: its `claude_desktop_config.json`. Gemini CLI:
-     check its current docs for the file and format before writing it.
+   - A Homebrew install writes `/opt/homebrew/opt/axline/bin/axline`, not the Cellar
+     path (see "Where the binary is"); likewise `bun` from Homebrew.
+   - Claude Code: run `claude mcp add --scope user axline -- <path> mcp` rather than
+     editing `~/.claude.json` behind its back, which Claude Code rewrites while it runs.
+     User scope by default, `--scope` to choose another. Setup reads the file (never
+     writes it) to see whether `axline` is there already, and runs `claude mcp remove`
+     first when its path is different.
+   - opencode: edit the global config itself rather than run `opencode mcp add`, whose
+     flags differ between 1.x and 2.x and which drops the rest of an existing entry.
+     `$XDG_CONFIG_HOME/opencode/opencode.json` or `.jsonc` (the first that exists, as
+     opencode looks), with the same jsonc-parser library opencode uses, in the format the
+     file already uses: `mcp.servers` (2.x) or `mcp` (1.x, which 2.x also reads). With no
+     MCP servers in it yet, `mcp.servers` if `opencode --version` is 2 or more, else `mcp`.
+   - Codex: edit `~/.codex/config.toml` (or `$CODEX_HOME`), `[mcp_servers.axline]`,
+     rather than run `codex mcp add`, which drops comments. Cursor: `~/.cursor/mcp.json`.
+     Claude Desktop: its `claude_desktop_config.json`. Gemini CLI: `~/.gemini/settings.json`.
+     All three `mcpServers.axline` with `command` and `args`.
+   - Only `command` and `args` of the entry change; its `env` and anything else stay.
    - Print what will change and ask before writing (`--yes` to skip the question); never
      touch other servers; keep a backup next to the file. Never print environment
      values, only names.
@@ -120,8 +175,8 @@
 
 - From a release install and from a checkout, `axline setup opencode`, `axline setup codex`
   and `axline setup claude-code` produce a working server in that client (each checked by
-  listing the client's MCP servers: `opencode mcp list`, `claude mcp list`), and running
-  setup twice changes nothing the second time.
+  listing the client's MCP servers: `opencode mcp list`, `codex mcp list`, `claude mcp
+  list`), and running setup twice changes nothing the second time.
 - `axline guide` and the MCP instructions come from one source, with a unit test.
 - `npx skills add` installs the skill into Claude Code and opencode, and an agent with
   the skill and the MCP server completes the Calculator task from the README.
