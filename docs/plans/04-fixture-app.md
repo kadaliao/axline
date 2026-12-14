@@ -1,7 +1,7 @@
 # 04. A fixture app and local end-to-end tests
 
 - **Status:** planned
-- **Priority:** P1. Plans 03, 06, 07, 09 and 10 are easier to get right with it.
+- **Priority:** P1. Plans 05, 06, 07, 09, 10 and 11 check their work with it.
 - **Depends on:** nothing
 - **Size:** one session
 
@@ -27,6 +27,18 @@ actions take effect while the fixture never becomes frontmost (`tests/e2e/`,
 `safe-semantic.sh`). The suite runs locally, or on a self-hosted Mac with Accessibility
 granted.
 
+## Current state in ocu
+
+- Plan 03 (done) added `select()` and the `open` action in `main.swift`: `press` on a row or
+  file item selects it through its container, `open` uses `AXOpen` or a double click. Its
+  checks ran on Finder only, through bench tasks.
+- `observe` raises the app and its window (`bringForward`) unless the request says
+  `quiet: true`. A suite that wants to see whether an action takes focus has to read with
+  `quiet: true`.
+- Talking to the helper directly, refs start at `e1`; only `MacDriver` adds 100.
+- The helper puts the pointer back about 30 ms after a click, so a look at the pointer
+  before and after an action can't tell whether it moved.
+
 ## Plan
 
 1. **`tests/fixture/`**: a one-file AppKit app (built with `swiftc`, no Xcode project),
@@ -45,8 +57,9 @@ granted.
    drives the helper directly over its JSON protocol, and checks the status line or log
    after each action. One test per action and control. The output says which test
    failed, with the helper's reply.
-3. **Disturbance checks.** Record the frontmost app and pointer position around each
-   action, so plan 06 can assert "this action didn't take focus".
+3. **Disturbance checks.** Record the frontmost app and pointer position during each
+   action, so plan 06 can assert "this action didn't take focus". The fixture must not be
+   frontmost when the action starts, or there is nothing to take.
 4. **Documentation.** `CONTRIBUTING.md` (both languages): how to run it, and that the
    terminal needs Accessibility. Point `AGENTS.md` to it.
 
@@ -57,6 +70,7 @@ Running it in CI; that needs a self-hosted Mac (see plan 02).
 ## Done when
 
 - `bun tests/e2e/run.ts` builds everything, runs in under a minute, and passes on
-  today's helper. Known gaps (opening items in the browser, password fields) are marked
-  as expected failures, with the plan that fixes each.
+  today's helper. Known gaps (for example password fields, plan 07) are marked as
+  expected failures, with the plan that fixes each. Whether plan 03 also covered items in
+  an `NSBrowser` is for the suite to show.
 - Contributing docs in both languages describe it.
