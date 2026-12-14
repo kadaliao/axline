@@ -1,6 +1,6 @@
 # 07. Password fields and protected apps
 
-- **Status:** in progress
+- **Status:** done (dd6929e)
 - **Priority:** P1. Small, and it closes risks before more people use axline.
 - **Depends on:** 04 (fixture has a secure field)
 - **Size:** one session
@@ -208,16 +208,23 @@ and the agent's logs and cache.
 - **Prompts.** +245 characters in the MCP instructions, +27 in the `act` description,
   +240 in the planner prompt: the same two sentences (password fields; `refused:`).
 
-**Not yet run: the end-to-end suite.** The screen locked partway through the work (not
-from anything the helper sent: no HID input at all in the minutes before, and
-`check_shortcut` posts nothing) and stayed locked, so none of the new or changed cases in
-`tests/e2e/cases.ts` has run against this helper. Before this plan is `done`, run
-`bun tests/e2e/run.ts` with the screen unlocked; every case asks `check_shortcut` first
-and stops before sending a shortcut it would let through. The decision itself was checked
-through `check_shortcut` for every combination in the suite (refused without the
-override, allowed with `AXLINE_ALLOW_SYSTEM_KEYS=1`), and the fixture's stand-in items
-were read (not pressed) while locked: "Empty Bin" reports virtual key 51, glyph 23, shift;
-"锁定屏幕" reports `Q` with control.
+**End-to-end run** (2026-12-14, macOS 26.7): `91 checks: 84 passed, 0 failed, 7 expected
+failures`, with the two password cases that were expected failures now passing. The first
+runs found two things the unit tests could not:
+
+- `click_at` on an open menu's item was not refused. It raised the window first
+  (`focusTarget`), which closed the menu, so the check found no menu item and the click
+  landed on the window underneath. The item at the point is now judged before anything
+  is raised, and the window isn't raised for a click on an open menu.
+- The fixture's stand-in for Lock Screen (a Chinese-titled item with `ctrl+cmd+q`) was
+  refused when its case ran alone and pressed when it ran after the Apple menu case:
+  once the Apple menu has been read, an app's item that copies one of its shortcuts
+  reports no `AXMenuItemCmdChar` (the system's Lock Screen keeps it). Such an item runs
+  the app's own action, not the system's, so nothing dangerous got through; the stand-in
+  now copies Finder's shortcut instead (`option+shift+cmd+delete`, still titled in
+  Chinese). Because the Apple menu check finds Force Quit by its shortcut, it now refuses
+  every Apple menu item when that shortcut can't be read (not exercised by the suite:
+  the real Apple menu always reported it).
 
 Not done: the real Apple menu in Chinese (it follows the system language, which wasn't
 changed; the fixture's Chinese-titled stand-in covers title independence). `key` is

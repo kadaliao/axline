@@ -62,6 +62,9 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ### Fixed
 
+- `click_at` on an item of an open menu clicks that item. When the window had to be
+  brought forward first, that closed the menu and the click landed on the window under
+  it.
 - The release `axline` needs macOS 13 again, as the README says. The arm64 builds of 0.7.1
   and 0.8.0 (the two that were checked) needed macOS 26, because they took the Bun runtime
   from the build Mac's own Bun (a Homebrew build for macOS 26); the helper was not affected. Releases now use Bun's published runtimes,
