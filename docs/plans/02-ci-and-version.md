@@ -1,6 +1,6 @@
 # 02. CI and a version command
 
-- **Status:** in progress (all but the first CI run, which needs the branch pushed)
+- **Status:** done (0.8.0)
 - **Priority:** P0
 - **Depends on:** nothing
 - **Size:** one session (short)
@@ -63,10 +63,16 @@ target and version.
 - `release.sh v9.9.9` fails with a clear message when `package.json` says something else.
 - Docs in both languages and both changelogs are updated.
 
-## Progress
+## Outcome
 
-Implemented on branch `plan-02-ci-and-version`; what remains is the first CI run on
-GitHub after the branch is pushed. Then set the status to `done` and add the Outcome.
+Shipped in 0.8.0. CI passed on its first real run, on the push that brought this work to
+`master` (2026-12-14): install, unit tests, typecheck, docs check, helper build and the
+version line, 42 s on a hosted Apple silicon runner. The attempt before it was cancelled
+after 15 minutes without starting: no hosted macOS arm64 runner picked the job up
+(GitHub reported capacity constraints), so a failed run with no steps means "run it
+again", not a broken build. The badge was left out.
+
+What was checked before the push:
 
 - Every workflow command, run locally on an Apple silicon Mac (Bun 1.4.5) from a clean
   `core/node_modules` and `mac/.build`: `bun install --frozen-lockfile`, `bun test`

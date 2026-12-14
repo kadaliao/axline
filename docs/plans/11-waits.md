@@ -66,7 +66,7 @@ a full screen each time, or give up early.
 
 ## Outcome
 
-Shipped on branch `plan-11-waits` (not yet released), with plan 04 merged in for the
+Shipped in 0.8.0 (developed on branch `plan-11-waits`), with plan 04 merged in for the
 fixture tests. Both "Done when" items are met: the bench task below passes with one
 `wait`, and the unit tests cover the cases.
 
