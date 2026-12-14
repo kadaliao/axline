@@ -69,8 +69,9 @@ The per-task numbers, the setup and the limits of the test are in
 
 ## Requirements
 
-- macOS 13 or later. Release builds are for Apple silicon; on an Intel Mac,
-  [build from source](#build-from-source). Day-to-day testing is on macOS 26.
+- macOS 13 or later, on Apple silicon or Intel. Intel builds start with the release after
+  0.8.0; for 0.8.0 on an Intel Mac, [build from source](#build-from-source). Day-to-day
+  testing is on macOS 26.
 - **Accessibility** permission for the app that runs axline: your terminal, or the GUI app
   that hosts the MCP server.
 - **Screen Recording** permission only for screenshots and the vision fallback.
@@ -85,17 +86,21 @@ With Homebrew:
 brew install kadaliao/tap/axline
 ```
 
-Homebrew's copy lives at `/opt/homebrew/opt/axline/bin/axline`; use that path as the MCP
-command. Or from the release archive:
+Homebrew's copy lives at `/opt/homebrew/opt/axline/bin/axline` (`/usr/local/opt/...` on an
+Intel Mac); use that path as the MCP command. Or from the release archive, `macos-arm64` for
+Apple silicon and `macos-x86_64` for Intel:
 
 ```sh
-gh release download -R kadaliao/axline -p '*-macos-arm64.tar.gz'
-tar xzf axline-*-macos-arm64.tar.gz
-sh axline-*-macos-arm64/install.sh
+arch=$(uname -m)   # arm64 or x86_64
+gh release download -R kadaliao/axline -p "*-macos-$arch.tar.gz" -p checksums.txt
+shasum -a 256 -c checksums.txt --ignore-missing
+tar xzf axline-*-macos-$arch.tar.gz
+sh axline-*-macos-$arch/install.sh
 ```
 
 Without the GitHub CLI, download the archive from the
-[latest release](https://github.com/kadaliao/axline/releases/latest) instead.
+[latest release](https://github.com/kadaliao/axline/releases/latest) instead. Releases up
+to 0.8.0 have no `checksums.txt` (skip the `shasum` line) and no Intel archive.
 The installer puts `axline` and its helper in `~/.local/share/axline` (override with
 `AXLINE_HOME`) and links `~/.local/bin/axline`. Make sure `~/.local/bin` is on your `PATH`.
 
@@ -198,7 +203,8 @@ bun core/src/cli.ts doctor
 
 From a checkout, `bun core/src/cli.ts` takes the same commands as `axline`. To register this
 copy as an MCP server: `claude mcp add axline -- bun /path/to/axline/core/src/mcp.ts`.
-`./scripts/release.sh` builds the single-binary archive; see [releasing](docs/releasing.md).
+`./scripts/release.sh` builds the release archives for both architectures; see
+[releasing](docs/releasing.md).
 
 ## Contributing
 

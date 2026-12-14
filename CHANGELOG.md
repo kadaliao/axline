@@ -9,7 +9,22 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Added
+
+- Intel Macs: each release has an archive for Apple silicon (`macos-arm64`) and one for
+  Intel (`macos-x86_64`), plus a `checksums.txt`. The Homebrew formula moves to both with
+  this release. The Intel build is cross-built and checked under Rosetta; it has not been
+  run on an Intel Mac.
+- Releases are built by a workflow on a tag push, which runs the CI checks and leaves a
+  draft release for the maintainer to publish. `scripts/release.sh` builds the same two
+  archives on a maintainer's Mac. See [releasing](docs/releasing.md).
+
 ### Fixed
+
+- The release `axline` needs macOS 13 again, as the README says. 0.8.0's arm64 build needed
+  macOS 26, because it took the Bun runtime from the build Mac's own Bun (a Homebrew build
+  for macOS 26); the helper was not affected. Releases now use Bun's published runtimes,
+  and the build stops if a binary needs a newer macOS than the helper.
 
 - `install.sh` leaves a folder alone when it is a link to somewhere else. With
   `~/.local/share/ocu` linked to Homebrew's copy, 0.8.0's installer replaced the files
