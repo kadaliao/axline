@@ -7,7 +7,7 @@ written so that one session can implement it.
 
 - [Positioning](#positioning)
 - [What we keep](#what-we-keep)
-- [What we learn from agent-desktop](#what-we-learn-from-agent-desktop)
+- [What we learn from others](#what-we-learn-from-others)
 - [Plans](#plans)
 
 ## Positioning
@@ -23,6 +23,12 @@ the same tasks needed, with ocu, about half the time, a third of the tool calls 
 tenth of the input tokens. Both passed every run. The plans below keep that lead and
 close the gaps the comparison showed.
 
+[Orca](https://github.com/stablyai/orca)'s `orca computer` is the closest to ocu in
+approach: a CLI that reads the accessibility tree as text, runs actions in the
+background by default, and checks what each action did. It is part of a larger app and
+covers three platforms. It hasn't been benchmarked against ocu; what it does better is
+listed below.
+
 ## What we keep
 
 These hold the design together; plans must not trade them away.
@@ -37,7 +43,14 @@ These hold the design together; plans must not trade them away.
 - **Measured.** Every change is checked with `core/bench/` and the comparison benchmark
   before and after.
 
-## What we learn from agent-desktop
+## What we learn from others
+
+Each plan says what these projects do, with links to the code or docs it was taken
+from. Their licenses allow porting (agent-desktop is Apache-2.0; Orca, cua-driver,
+Peekaboo, ghost-os, macbeth and native-devtools-mcp are MIT), but the plans describe
+techniques; code that is ported keeps its notice.
+
+### From agent-desktop
 
 | Area | What it does | Plan |
 | --- | --- | --- |
@@ -53,12 +66,38 @@ These hold the design together; plans must not trade them away.
 | Traces | JSONL traces with redaction | [12](plans/12-traces.md) |
 | Shell | Every command works from the shell, with sessions | [13](plans/13-cli-sessions.md) |
 
+### From Orca and others
+
+| Area | Who | What it does | Plan |
+| --- | --- | --- | --- |
+| Focus | [Orca](https://github.com/stablyai/orca), [cua-driver](https://github.com/trycua/cua/tree/main/libs/cua-driver) | Background by default, pointer and keys included: events posted to the app's process and stamped with the window, a temporary key window for WebKit. Refuses background actions that would open a menu or dialog over the user; foreground only after the user agrees | [06](plans/06-background-operation.md) |
+| Dense windows | Orca | Search the tree for a text and get matches you can act on; mark where a read was cut; collapse long browser tab strips | [05](plans/05-electron-and-dense-apps.md) |
+| Results | Orca | Typed text, toggles and scrolls read back after each action; disabled or covered elements refused before anything is sent; every error code says what to do next | [09](plans/09-delivery-and-errors.md) |
+| Safety | Orca, agent-desktop | Shortcuts that lock the screen, log out, open Force Quit or empty the Trash are refused unless explicitly allowed | [07](plans/07-safety.md) |
+| Sparse windows | [Peekaboo](https://github.com/openclaw/Peekaboo), [macbeth](https://github.com/wende/macbeth), [native-devtools-mcp](https://github.com/vectora-foundry/native-devtools-mcp) | Text and its position read from a window capture with Apple's Vision framework: on the Mac, offline, no model key | [14](plans/14-local-ocr.md) |
+| Screenshots | [ghost-os](https://github.com/ghostwright/ghost-os), Peekaboo, Orca | Numbered marks on the image, so a caller picks a mark instead of computing a point; size and JPEG options | [14](plans/14-local-ocr.md) |
+| Input | Orca, ghost-os | Drag, hover, right, middle and modifier clicks, an element's own accessibility actions, paste for long text | [15](plans/15-pointer-and-paste.md) |
+| Setup | Orca, [iFurySt/open-computer-use](https://github.com/iFurySt/open-computer-use) | One command per client to register the server; a skill whose stub loads a guide that matches the installed version | [16](plans/16-client-setup-and-skill.md) |
+| Testing | Orca | A benchmark that samples focus, pointer and clipboard every few milliseconds around a sentinel window (Linux and Windows so far) | [01](plans/01-vs-benchmark.md) |
+
 What we don't copy:
 
-- the 75-tool surface and the JSON envelope on every reply;
-- private-API element tokens: ocu keeps refs alive in one helper process;
+- a tool or command per verb: agent-desktop's 75 tools and the JSON envelope on every
+  reply, Orca's separate `click`, `set-value`, `type-text`, `press-key`, `hotkey`,
+  `paste-text`, `drag` and so on, and ghost-os's 29 tools. ocu keeps three core tools and
+  adds actions and fields;
+- private-API element tokens: ocu keeps refs alive in one helper process (Orca uses
+  remote tokens only to find windows on other Spaces; plan 06 lists that as optional);
 - Chrome DevTools access to Electron apps;
-- Windows, Linux and the C library.
+- Windows, Linux and the C library, which agent-desktop, Orca and cua-driver all have;
+- local grounding models (ghost-os downloads a 3 GB one): text recognition covers text
+  without a download, and `click_visual` covers the rest;
+- learning by demonstration and shareable recipes (ghost-os). Watching the user needs
+  Input Monitoring and an event tap, and recorded steps name elements by role and label
+  in the user's language and app version, so they rarely carry over to another Mac.
+  ocu's action cache already replays repeated goals. A small part may still be worth
+  doing with any change to `cli.ts`: an `ocu cache show` that prints a cached task's
+  steps, so users can read what will be replayed.
 
 ## Plans
 
@@ -74,11 +113,21 @@ In implementation order.
 | 06 | [Working without taking focus](plans/06-background-operation.md) | P1 | 04, 01 | planned |
 | 07 | [Password fields and protected apps](plans/07-safety.md) | P1 | 04 | planned |
 | 08 | [Homebrew and Intel builds](plans/08-distribution.md) | P1 | 02 | planned |
+| 14 | [Local text recognition for sparse windows](plans/14-local-ocr.md) | P1 | (05, 01) | planned |
+| 16 | [Client setup and an agent skill](plans/16-client-setup-and-skill.md) | P1 | (08) | planned |
 | 09 | [Per-action results and error codes](plans/09-delivery-and-errors.md) | P2 | 04, 03 | planned |
 | 10 | [Context menus, popovers, menu bar extras, windows](plans/10-surfaces-and-windows.md) | P2 | 04 | planned |
+| 15 | [Drag, hover, other clicks, element actions and paste](plans/15-pointer-and-paste.md) | P2 | 10, (06, 04) | planned |
 | 11 | [Waiting for a condition](plans/11-waits.md) | P2 | – | planned |
 | 12 | [Trace recording](plans/12-traces.md) | P2 | 07 | planned |
 | 13 | [Using ocu from the shell](plans/13-cli-sessions.md) | P3 | 09 | planned |
 
 Dependencies in parentheses help but aren't required. [plans/README.md](plans/README.md)
 describes how to pick up a plan and what to update when it is done.
+
+Plans 14 to 16 came from the comparison with Orca and others. 14 follows 05 because
+turning on Chromium's accessibility tree may leave fewer windows sparse, which tells
+text recognition what it is for; it comes before 09 because it is the largest gain for
+callers without a vision key. 16 is small and helps every new user, so it comes as soon
+as installing is settled (08). 15 needs 10's context menus and is the least often
+needed, so it follows 10.
