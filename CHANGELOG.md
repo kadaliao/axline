@@ -21,11 +21,10 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ### Fixed
 
-- The release `axline` needs macOS 13 again, as the README says. 0.8.0's arm64 build needed
-  macOS 26, because it took the Bun runtime from the build Mac's own Bun (a Homebrew build
-  for macOS 26); the helper was not affected. Releases now use Bun's published runtimes,
+- The release `axline` needs macOS 13 again, as the README says. The arm64 builds of 0.7.1
+  and 0.8.0 (the two that were checked) needed macOS 26, because they took the Bun runtime
+  from the build Mac's own Bun (a Homebrew build for macOS 26); the helper was not affected. Releases now use Bun's published runtimes,
   and the build stops if a binary needs a newer macOS than the helper.
-
 - `install.sh` leaves a folder alone when it is a link to somewhere else. With
   `~/.local/share/ocu` linked to Homebrew's copy, 0.8.0's installer replaced the files
   inside Homebrew's folder with links; it now says the folder is managed from there, and
