@@ -61,8 +61,8 @@ axline 读取 Mac 应用的辅助功能树（accessibility tree），把它变�
 
 ## 系统要求
 
-- macOS 13 或更高。发布版只支持 Apple 芯片；Intel Mac 请[从源码构建](#从源码构建)。
-  日常测试在 macOS 26 上进行。
+- macOS 13 或更高，Apple 芯片和 Intel 都可以。Intel 版从 0.8.0 之后的版本开始提供；
+  要在 Intel Mac 上用 0.8.0，请[从源码构建](#从源码构建)。日常测试在 macOS 26 上进行。
 - 运行 axline 的那个应用需要**辅助功能**权限：你的终端，或者承载 MCP 服务的 GUI 应用。
 - 只有截图和视觉兜底需要**屏幕录制**权限。
 - 只有 `axline run` 和可选的视觉工具需要模型 key，见[配置](docs/configuration.zh-CN.md)。
@@ -75,16 +75,19 @@ axline 读取 Mac 应用的辅助功能树（accessibility tree），把它变�
 brew install kadaliao/tap/axline
 ```
 
-Homebrew 装的那份在 `/opt/homebrew/opt/axline/bin/axline`，MCP 的 command 就填这个路径。
-或者用发布包：
+Homebrew 装的那份在 `/opt/homebrew/opt/axline/bin/axline`（Intel Mac 上是 `/usr/local/opt/...`），
+MCP 的 command 就填这个路径。或者用发布包，Apple 芯片用 `macos-arm64`，Intel 用 `macos-x86_64`：
 
 ```sh
-gh release download -R kadaliao/axline -p '*-macos-arm64.tar.gz'
-tar xzf axline-*-macos-arm64.tar.gz
-sh axline-*-macos-arm64/install.sh
+arch=$(uname -m)   # arm64 或 x86_64
+gh release download -R kadaliao/axline -p "*-macos-$arch.tar.gz" -p checksums.txt
+shasum -a 256 -c checksums.txt --ignore-missing
+tar xzf axline-*-macos-$arch.tar.gz
+sh axline-*-macos-$arch/install.sh
 ```
 
 没有装 GitHub CLI 的话，从[最新版本](https://github.com/kadaliao/axline/releases/latest)页面下载压缩包。
+0.8.0 及以前的版本没有 `checksums.txt`（跳过 `shasum` 那一行），也没有 Intel 版。
 安装脚本会把 `axline` 和它的 helper 放进 `~/.local/share/axline`（可以用 `AXLINE_HOME` 改），
 并创建链接 `~/.local/bin/axline`。确认 `~/.local/bin` 在你的 `PATH` 里。
 
@@ -182,7 +185,7 @@ bun core/src/cli.ts doctor
 
 在源码目录里，`bun core/src/cli.ts` 接受和 `axline` 一样的命令。把这份源码注册成 MCP 服务：
 `claude mcp add axline -- bun /path/to/axline/core/src/mcp.ts`。
-`./scripts/release.sh` 用来构建单文件发布包，见[发布流程](docs/releasing.zh-CN.md)。
+`./scripts/release.sh` 用来构建两种芯片的发布包，见[发布流程](docs/releasing.zh-CN.md)。
 
 ## 参与贡献
 

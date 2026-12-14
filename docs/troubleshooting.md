@@ -35,6 +35,15 @@ to your `PATH`, or run `~/.local/share/axline/axline`.
 overwritten in place. Install with `install.sh`, which removes the old files first and
 signs the new ones, instead of copying over them.
 
+**"bad CPU type in executable".** The archive is for the other kind of Mac. Take the one
+named for `uname -m`: `macos-arm64` on Apple silicon, `macos-x86_64` on Intel. (On Apple
+silicon the x86_64 build does run under Rosetta, but its first start takes about 20 seconds
+while Rosetta translates it.)
+
+**0.8.0 doesn't start on macOS 13 to 15 (Apple silicon).** Its `axline` was built for macOS
+26 by mistake; `vtool -show-build "$(which axline)"` shows `minos 26.0`. Later releases are
+built for macOS 13; until the next one is out, [build from source](../README.md#build-from-source).
+
 **"helper not built"** (source checkout). Run `swift build -c release` in `mac/`.
 
 **"axline-mac did not answer … within 20s".** The app being read is not responding. Try
@@ -137,7 +146,8 @@ frontmost app.
   `find_text`. Turn it off with View > Hide Reader, then search again.
 - **Calculators** apply operator precedence and have no parentheses. Press `=` to get
   intermediate results first.
-- **Release builds** are for Apple silicon only. Build from source on an Intel Mac.
+- **Intel builds** start with the release after 0.8.0. They are cross-built on Apple
+  silicon and checked under Rosetta, not on an Intel Mac.
 
 ## Reporting a bug
 

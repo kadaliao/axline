@@ -15,6 +15,7 @@ concurrency:
 jobs:
   check:
     # Apple silicon. No end-to-end job: hosted runners can't grant Accessibility.
+    # release.yml runs these checks too, before building; keep the two in step.
     runs-on: macos-latest
     timeout-minutes: 15
     steps:

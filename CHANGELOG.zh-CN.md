@@ -6,7 +6,14 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 ## [未发布]
 
+### 新增
+
+- 支持 Intel Mac：每个版本都有 Apple 芯片用的压缩包（`macos-arm64`）和 Intel 用的（`macos-x86_64`），外加一个 `checksums.txt`。Homebrew 的 formula 从这一版起两种芯片都支持。Intel 版是交叉编译的，在 Rosetta 下检查过，没有在 Intel Mac 上跑过。
+- 发布改由工作流构建：推送 tag 后跑 CI 的检查，留下一个草稿 Release 由维护者发布。`scripts/release.sh` 在维护者的 Mac 上也能构建同样的两个压缩包。见[发布流程](docs/releasing.zh-CN.md)。
+
 ### 修复
+
+- 发布版的 `axline` 重新只要求 macOS 13，和 README 说的一致。0.8.0 的 arm64 版要求 macOS 26，因为它用的 Bun 运行时取自构建机上的 Bun（Homebrew 按 macOS 26 编译的）；helper 不受影响。现在发布版用 Bun 官方发布的运行时，哪个可执行文件要求的 macOS 比 helper 新，构建就会停下。
 
 - `install.sh` 遇到本身是链接、指向别处的目录时不再动它。把 `~/.local/share/ocu` 链接到 Homebrew 那份安装的机器上，0.8.0 的安装脚本会把 Homebrew 目录里的文件换成链接；现在它会说明这个目录由别处管理，`~/.local/share/axline` 是这种链接时也拒绝往里安装。
 

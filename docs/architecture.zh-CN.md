@@ -32,7 +32,8 @@ core/                    TypeScript core，用 Bun 运行
     *.test.ts            单元测试（bun test）
   bench/                 基准测试（见 benchmarks.zh-CN.md）
 scripts/
-  release.sh             构建 dist/axline-<version>-macos-<arch>.tar.gz
+  release.sh             构建 dist/axline-<version>-macos-{arm64,x86_64}.tar.gz 和 checksums.txt
+  mcp-handshake.ts       检查构建出的 axline 能不能回应 MCP 的 initialize
   install.sh             安装发布包
   check-docs.ts          检查文档的中英配对和链接
 docs/                    文档，中英文各一份
@@ -105,4 +106,4 @@ helper 还会：
 
 ## 发布构建
 
-`scripts/release.sh` 用 `swift build -c release` 构建 helper，用 `bun build --compile` 把 core 编译成单个可执行文件，再和 `install.sh`、README、许可证一起打包。运行时，core 依次在 `AXLINE_MAC_BIN`、自己可执行文件的旁边、源码仓库的 `mac/.build/release/` 里找 helper。见[发布流程](releasing.zh-CN.md)。
+`scripts/release.sh` 给 arm64 和 x86_64 各打一个包：用 `swift build -c release --arch <架构>` 构建 helper，用 `bun build --compile` 按这个架构的 Bun 官方运行时把 core 编译成单个可执行文件，两个都做 ad hoc 签名，再和 `install.sh`、README、许可证一起打包。发布工作流（`.github/workflows/release.yml`）在推送 tag 时运行它，并建一个草稿 Release。运行时，core 依次在 `AXLINE_MAC_BIN`、自己可执行文件的旁边、源码仓库的 `mac/.build/release/` 里找 helper。见[发布流程](releasing.zh-CN.md)。

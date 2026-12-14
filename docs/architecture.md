@@ -33,7 +33,8 @@ core/                    TypeScript core, run with Bun
     *.test.ts            unit tests (bun test)
   bench/                 benchmarks (see benchmarks.md)
 scripts/
-  release.sh             builds dist/axline-<version>-macos-<arch>.tar.gz
+  release.sh             builds dist/axline-<version>-macos-{arm64,x86_64}.tar.gz and checksums.txt
+  mcp-handshake.ts       checks that a built axline answers MCP's initialize
   install.sh             installs a release archive
   check-docs.ts          checks doc pairs and links
 docs/                    documentation, English and Chinese
@@ -133,8 +134,10 @@ and a benchmark run.
 
 ## Release build
 
-`scripts/release.sh` builds the helper with `swift build -c release`, compiles the core
-into a single executable with `bun build --compile`, and packs both with `install.sh`,
-the READMEs and the license. At run time the core looks for the helper in `AXLINE_MAC_BIN`, then next to
+`scripts/release.sh` builds one archive per architecture, arm64 and x86_64: the helper with
+`swift build -c release --arch <arch>`, the core compiled into a single executable with
+`bun build --compile` against Bun's published runtime for that architecture, both signed ad
+hoc and packed with `install.sh`, the READMEs and the license. The release workflow
+(`.github/workflows/release.yml`) runs it on a tag push and makes a draft release. At run time the core looks for the helper in `AXLINE_MAC_BIN`, then next to
 its own executable, then in `mac/.build/release/` of a checkout. See
 [releasing](releasing.md).

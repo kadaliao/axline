@@ -26,6 +26,10 @@
 
 **axline 一启动就被杀掉（exit 137）。** 已签名的可执行文件被原地覆盖后，macOS 会把它杀掉。用 `install.sh` 安装，它会先删掉旧文件、再给新文件签名，不要直接拷过去覆盖。
 
+**"bad CPU type in executable"。** 下载的压缩包是给另一种 Mac 的。按 `uname -m` 选：Apple 芯片用 `macos-arm64`，Intel 用 `macos-x86_64`。（x86_64 版在 Apple 芯片上能靠 Rosetta 运行，但第一次启动要等 Rosetta 转译，大约 20 秒。）
+
+**0.8.0 在 macOS 13 到 15 上启动不了（Apple 芯片）。** 它的 `axline` 误按 macOS 26 构建了，`vtool -show-build "$(which axline)"` 会显示 `minos 26.0`。之后的版本按 macOS 13 构建；下一版出来之前，请[从源码构建](../README.zh-CN.md#从源码构建)。
+
 **"helper not built"**（源码仓库）。在 `mac/` 里运行 `swift build -c release`。
 
 **"axline-mac did not answer … within 20s"。** 正在读的应用没有响应。等它恢复响应再试，或者调大 `AXLINE_CALL_TIMEOUT_MS`。
@@ -95,7 +99,7 @@ MCP 工具名（`observe`、`act`……）和屏幕格式都没变。
 - **不暴露网页内容的 Electron 应用。** 在里面点网页内容，效果没有验证过。
 - **Safari 阅读器模式**会让页面的一部分（比如维基百科的信息框）在 `find_text` 里搜不到。用 显示 > 隐藏阅读器（英文系统是 View > Hide Reader）关掉，再搜一次。
 - **计算器**按运算优先级算，而且没有括号。要先按 `=` 拿到中间结果。
-- **发布版**只支持 Apple 芯片。Intel Mac 请从源码构建。
+- **Intel 版**从 0.8.0 之后的版本开始提供。它是在 Apple 芯片上交叉编译的，只在 Rosetta 下检查过，没有在 Intel Mac 上跑过。
 
 ## 报告 bug
 
