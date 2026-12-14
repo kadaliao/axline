@@ -6,6 +6,10 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 ## [未发布]
 
+## [0.9.0] - 2026-12-15
+
+这一版保护密码框和几个系统快捷键，新增用一条命令接入 agent 的 `axline setup`，发布包增加 Intel 版。0.7.1 和 0.8.0 的 arm64 版 `axline` 要求 macOS 26，这一版恢复到 macOS 13。
+
 ### 新增
 
 - 支持 Intel Mac：每个版本都有 Apple 芯片用的压缩包（`macos-arm64`）和 Intel 用的（`macos-x86_64`），外加一个 `checksums.txt`。Homebrew 的 formula 从这一版起两种芯片都支持。Intel 版是交叉编译的，在 Rosetta 下检查过，没有在 Intel Mac 上跑过。
@@ -243,7 +247,8 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 第一个版本：以辅助功能为主的 macOS computer-use agent，包含 Swift helper、TypeScript core、命令行和 MCP 服务。
 
-[未发布]: https://github.com/kadaliao/axline/compare/v0.8.0...HEAD
+[未发布]: https://github.com/kadaliao/axline/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/kadaliao/axline/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/kadaliao/axline/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/kadaliao/axline/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/kadaliao/axline/compare/v0.7.0...v0.7.1
