@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build a self-contained macOS release: dist/ocu-<version>-macos-<arch>.tar.gz
+# Build a self-contained macOS release: dist/axline-<version>-macos-<arch>.tar.gz
 set -e
 cd "$(dirname "$0")/.."
 VERSION=${1:-$(git describe --tags --always)}
@@ -10,11 +10,11 @@ if [ "$VERSION" != "v$PKG_VERSION" ]; then
   exit 1
 fi
 ARCH=$(uname -m)
-OUT=dist/ocu-$VERSION-macos-$ARCH
+OUT=dist/axline-$VERSION-macos-$ARCH
 rm -rf "$OUT" && mkdir -p "$OUT"
 (cd mac && swift build -c release)
-cp mac/.build/release/ocu-mac "$OUT/"
-(cd core && bun install --frozen-lockfile >/dev/null && bun build src/cli.ts --compile --minify --outfile "../$OUT/ocu")
+cp mac/.build/release/axline-mac "$OUT/"
+(cd core && bun install --frozen-lockfile >/dev/null && bun build src/cli.ts --compile --minify --outfile "../$OUT/axline")
 cp scripts/install.sh "$OUT/"
 cp README.md README.zh-CN.md LICENSE "$OUT/"
 tar -C dist -czf "$OUT.tar.gz" "$(basename "$OUT")"

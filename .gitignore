@@ -3,3 +3,5 @@ node_modules/
 .DS_Store
 core/bench/results/
 dist/
+# temporary output that bun build --compile can leave next to the sources
+*.bun-build
