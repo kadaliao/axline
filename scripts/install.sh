@@ -70,8 +70,9 @@ fi
 
 echo
 echo "Next:"
-echo "  1. Grant Accessibility (and Screen Recording, for the screenshot fallback) to the terminal / app that will run axline:"
+echo "  1. Connect your agent: axline setup lists the clients; axline setup <client> registers the MCP server"
+echo "     (claude-code, codex, opencode, cursor, claude-desktop, gemini). By hand: command = $DEST/axline, args = [\"mcp\"]"
+[ -z "$found" ] || echo "     (MCP configs that still name the old ocu path keep working; axline setup <client> renames them.)"
+echo "  2. Grant Accessibility (and Screen Recording, for the screenshot fallback) to the terminal / app that will run axline:"
 echo "     System Settings > Privacy & Security."
-echo "  2. axline doctor"
-echo "  3. Register the MCP server in your agent:  command = $DEST/axline, args = [\"mcp\"]"
-[ -z "$found" ] || echo "     (MCP configs that still name the old ocu path keep working; see docs/troubleshooting.md to update them.)"
+echo "  3. axline doctor"

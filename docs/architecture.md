@@ -19,8 +19,9 @@ mac/                     Swift helper (axline-mac), one file
   Sources/axline-mac/main.swift
 core/                    TypeScript core, run with Bun
   src/
-    cli.ts               axline run / observe / mcp / doctor / cache / --version
-    mcp.ts               MCP server: tools, server instructions, key borrowing
+    cli.ts               axline run / observe / mcp / setup / guide / doctor / cache / --version
+    mcp.ts               MCP server: tools, key borrowing
+    instructions.ts      the MCP server instructions (also printed by axline guide)
     driver.ts            talks to the helper; ref numbering; text rendering of a screen
     screen.ts            settle, change replies, batches (shared by MCP and the agent)
     agent.ts             the built-in agent loop, local finish check, guards
@@ -30,8 +31,12 @@ core/                    TypeScript core, run with Bun
     doctor.ts            axline doctor
     version.ts           axline --version; the version comes from package.json only
     env.ts               settings: AXLINE_* variables, falling back to the old OCU_* names
+    setup.ts             axline setup: registers the MCP server in a client's config
+    self.ts              which binary runs, and the command a client should start
+    guide.ts             axline guide: the guide for agents
     *.test.ts            unit tests (bun test)
   bench/                 benchmarks (see benchmarks.md)
+skills/axline/SKILL.md   the agent skill: finds the binary and runs axline guide
 scripts/
   release.sh             builds dist/axline-<version>-macos-{arm64,x86_64}.tar.gz and checksums.txt
   mcp-handshake.ts       checks that a built axline answers MCP's initialize

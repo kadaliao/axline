@@ -25,6 +25,18 @@ screen format or tool behavior; such changes are listed under **Changed**.
   *Changed*, for a task that needs exactly that.
 - Over MCP, a reply says `<app> quit: it is no longer running` when the app being worked
   on quits, instead of showing the next app's screen as if nothing happened.
+- `axline setup <client>` registers the MCP server in Claude Code, Codex, opencode, Cursor,
+  Claude Desktop or Gemini CLI, with the path of the axline that runs it (the stable
+  `/opt/homebrew/opt/axline/bin/axline` for Homebrew). It changes only its own entry, keeps
+  comments, backs the file up, asks first, and renames old `ocu` entries of this tool.
+  `axline setup` alone lists the clients and whether each has axline. See
+  [MCP setup](docs/mcp.md#connect-your-agent).
+- `axline guide` prints the guide for agents: the MCP server's instructions, from the same
+  source as the server, then setup and troubleshooting.
+- An agent skill, `skills/axline/SKILL.md`, that finds the binary and loads `axline guide`:
+  `npx skills add kadaliao/axline --skill axline`.
+- `axline doctor` and `axline setup` say which binary runs, and warn when the `ocu` on
+  `PATH` is another program.
 
 ### Changed
 

@@ -75,8 +75,8 @@ axline 读取 Mac 应用的辅助功能树（accessibility tree），把它变�
 brew install kadaliao/tap/axline
 ```
 
-Homebrew 装的那份在 `/opt/homebrew/opt/axline/bin/axline`（Intel Mac 上是 `/usr/local/opt/...`），
-MCP 的 command 就填这个路径。或者用发布包，Apple 芯片用 `macos-arm64`，Intel 用 `macos-x86_64`：
+Homebrew 装的那份在 `/opt/homebrew/opt/axline/bin/axline`（Intel Mac 上是 `/usr/local/opt/...`）。
+或者用发布包，Apple 芯片用 `macos-arm64`，Intel 用 `macos-x86_64`：
 
 ```sh
 arch=$(uname -m)   # arm64 或 x86_64
@@ -96,6 +96,17 @@ sh axline-*-macos-$arch/install.sh
 
 ## 快速上手
 
+**接入你的 agent。** `axline setup` 列出它认识的 agent，以及每个是否已经接好 axline；
+`axline setup <客户端>` 把这份安装的 MCP 服务注册到其中一个：
+
+```sh
+axline setup               # claude-code、codex、opencode、cursor、claude-desktop、gemini
+axline setup claude-code   # 或者 codex、opencode……
+```
+
+它写进去的是正在运行的这个 axline 的路径，会先列出要改什么，问过你再写。
+其他客户端，以及手写配置的方法，见 [MCP 接入](docs/mcp.zh-CN.md)。
+
 先检查权限和 key，再看一个应用：
 
 ```sh
@@ -103,14 +114,9 @@ axline doctor              # 检查权限，以及哪些模型 key 能用
 axline observe Calculator  # 列出计算器的元素，每行一个
 ```
 
-**在你的 agent 里用。** 注册 MCP 服务，比如在 Claude Code 里：
-
-```sh
-claude mcp add axline -- ~/.local/share/axline/axline mcp
-```
-
 然后对 agent 说类似这样的话：*"用 axline 在计算器里算 789 × 36。"*
-Codex、opencode、Cursor、Claude Desktop 和 DeepSeek Harness 的接法见 [MCP 接入](docs/mcp.zh-CN.md)。
+能加载 skill 的 agent 还可以装上 axline 的 skill，它从已安装的版本里学这套用法：
+`npx skills add kadaliao/axline --skill axline`。
 
 **或者让 axline 自己干：**
 
@@ -139,6 +145,8 @@ core 把读到的内容转成文字，每次操作后等屏幕稳定，算出变
 | `axline doctor` | 先打印版本那一行，再检查权限，以及规划模型、Jev 和视觉模型的 key 哪些能用 |
 | `axline observe [app]` | 打印一个应用的元素（不指定时读最前面的应用） |
 | `axline mcp` | 通过 stdio 运行 MCP 服务 |
+| `axline setup [客户端]` | 把 MCP 服务注册到某个 agent 的配置里，不带参数时列出各个 agent |
+| `axline guide` | 打印给 agent 看的使用指南：MCP 服务的说明，再加上接入和排错 |
 | `axline run "<goal>" [--no-cache]` | 让内置 agent 完成一个目标 |
 | `axline cache [clear]` | 列出或清空动作缓存 |
 | `axline --version` | 打印版本号、架构和 helper 路径（也可以写 `axline version`） |
@@ -193,7 +201,7 @@ bun core/src/cli.ts doctor
 ```
 
 在源码目录里，`bun core/src/cli.ts` 接受和 `axline` 一样的命令。把这份源码注册成 MCP 服务：
-`claude mcp add axline -- bun /path/to/axline/core/src/mcp.ts`。
+`bun core/src/cli.ts setup <客户端>`。
 `./scripts/release.sh` 用来构建两种芯片的发布包，见[发布流程](docs/releasing.zh-CN.md)。
 
 ## 参与贡献

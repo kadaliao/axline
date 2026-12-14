@@ -15,6 +15,14 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 - `AXLINE_ALLOW_SYSTEM_KEYS=1` 放行“变更”里列出的快捷键和菜单项，留给确实需要这一步的任务。
 - 通过 MCP 使用时，正在操作的应用退出后，回复会写明 `<app> quit: it is no longer running`，
   不再把下一个应用的屏幕当成什么都没发生一样给出来。
+- `axline setup <客户端>` 把 MCP 服务注册到 Claude Code、Codex、opencode、Cursor、Claude Desktop 或 Gemini CLI，
+  写的是正在运行它的这个 axline 的路径（Homebrew 装的写稳定的 `/opt/homebrew/opt/axline/bin/axline`）。
+  它只改自己那一项，保留注释，先备份文件，问过再写，还会把本工具旧的 `ocu` 条目改名。不带参数的
+  `axline setup` 列出各个客户端，以及每个是否接好了 axline。见 [MCP 接入](docs/mcp.zh-CN.md#接入你的-agent)。
+- `axline guide` 打印给 agent 看的使用指南：MCP 服务的说明（和服务用的是同一份文字），再加上接入和排错。
+- 一个 agent skill，`skills/axline/SKILL.md`，它找到二进制，再加载 `axline guide`：
+  `npx skills add kadaliao/axline --skill axline`。
+- `axline doctor` 和 `axline setup` 会说明跑的是哪个二进制；`PATH` 上的 `ocu` 是别的程序时给出警告。
 
 ### 变更
 

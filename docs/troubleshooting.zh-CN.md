@@ -2,7 +2,7 @@
 
 [English](troubleshooting.md) · **简体中文**
 
-先跑 `axline doctor`，要在运行 axline 的那个应用里跑。它会检查辅助功能、屏幕录制权限，以及规划模型、Jev 和视觉模型的 key 能不能用。
+先跑 `axline doctor`，要在运行 axline 的那个应用里跑。它先说明跑的是哪个二进制，再检查辅助功能、屏幕录制权限，以及规划模型、Jev 和视觉模型的 key 能不能用。
 
 - [权限](#权限)
 - [安装与启动](#安装与启动)
@@ -68,13 +68,19 @@ MCP 工具名（`observe`、`act`……）和屏幕格式都没变。
    claude mcp add axline -- ~/.local/share/axline/axline mcp
    ```
 
-   JSON 或 TOML 配置里，把 `command` 改成新路径，把服务的键名（`"ocu"`、`[mcp_servers.ocu]`）改成 `axline`。各客户端的格式见 [MCP 接入](mcp.zh-CN.md#接入你的-agent)。宿主按这个键名给工具命名（Claude Code 的 `mcp__ocu__act` 会变成 `mcp__axline__act`），权限列表里写了这些名字的，也要一起改。
+   JSON 或 TOML 配置里，把 `command` 改成新路径，把服务的键名（`"ocu"`、`[mcp_servers.ocu]`）改成 `axline`；对它认识的客户端，`axline setup <客户端>` 会替你改，条目里的 `env` 保留。各客户端的格式见 [MCP 接入](mcp.zh-CN.md#接入你的-agent)。宿主按这个键名给工具命名（Claude Code 的 `mcp__ocu__act` 会变成 `mcp__axline__act`），权限列表里写了这些名字的，也要一起改。
 4. Homebrew：`brew install kadaliao/tap/axline`，MCP 的 command 改用 `/opt/homebrew/opt/axline/bin/axline`。
 5. 确认没有东西再用它们之后，删掉 `~/.local/share/ocu`、`~/.local/bin/ocu` 和 `~/.cache/ocu`。
 
-如果 `PATH` 上的 `ocu` 不是 axline（`ocu --version` 的输出不以 `axline` 开头），还在调用 `ocu` 的配置会跑到别的程序上，按上面的步骤迁移。
+如果 `PATH` 上的 `ocu` 不是 axline（`ocu --version` 的输出不以 `axline` 开头），还在调用 `ocu` 的配置会跑到别的程序上，按上面的步骤迁移。`axline doctor` 和 `axline setup` 遇到这样的 `ocu` 会给出警告，setup 还会列出调用它的条目；这些条目它不动，因为它们可能本来就是给那个程序用的。
 
 ## MCP
+
+**agent 里没有 axline 的工具。** 这个客户端里没注册服务，或者注册之后还没重启。`axline setup` 列出各个客户端，以及每个是否接好了 axline；`axline setup <客户端>` 把它加上。然后开一个新会话（命令行 agent），或者退出再重新打开应用（Claude Desktop、Cursor）。
+
+**配置里跑的是另一个 axline。** 如果某个客户端的条目写的是别的二进制，比如换成 Homebrew 之后的旧安装，`axline setup` 会显示 `axline runs <路径>`。用你想要的那个 axline 运行 `axline setup <客户端>`；它打印的头几行（`axline doctor` 里也有）说明了是哪个二进制。
+
+**setup 说配置文件 "does not parse"。** 读不全的文件它从不改写。把它指出的那一行改好，或者把文件挪开让 setup 新建一个，再跑一次。条目的写法它改不了时（比如 TOML 的内联表），它会说明要手动改什么。
 
 **没有 `click_visual`、`read_visual` 或 `run_task`。** 这几个工具要设了对应的 key 才会出现。GUI 应用拿不到你 shell 里的变量，服务会尽量从登录 shell 借（见 [GUI 应用里的模型 key](mcp.zh-CN.md#gui-应用里的模型-key)）。如果你的 key 设在登录 shell 读不到的地方，就写进服务的 `env` 配置。
 
