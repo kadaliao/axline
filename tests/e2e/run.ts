@@ -218,8 +218,8 @@ function backgroundProblem(r: any) {
   return p.length ? p.join(" and ") : undefined;
 }
 // Real clicks, click_at and scroll put the pointer back 30 ms (scroll: 100 ms) after posting their events. Now
-// and then the posted events are applied after that, and the pointer stays where the helper clicked: 2 of about
-// 15 such actions in full runs, 0 of 24 run alone. A helper bug of its own, so it gets its own row, listed only
+// and then the posted events are applied after that, and the pointer stays where the helper clicked: 3 of 21
+// such actions over three full runs, 0 of 24 run alone. A helper bug of its own, so it gets its own row, listed only
 // when it happens, instead of failing whichever test it hit.
 const pointerRace = { why: "the pointer is put back a fixed 30 ms after the click is posted, and sometimes the click is applied later" };
 const restores = (t: T) => ["click", "double-click"].includes(t.reply?.via) || ["click_at", "scroll"].includes(t.action?.action);
