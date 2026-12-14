@@ -9,6 +9,11 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Added
+
+- opencode setup in `docs/mcp.md`: `opencode mcp add`, and the config by hand for
+  opencode 2.x (`mcp.servers`) and 1.x.
+
 ## [0.7.1] - 2026-11-16
 
 A fix for `open`, a Homebrew formula, and the comparison with agent-desktop run again:

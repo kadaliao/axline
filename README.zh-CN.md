@@ -27,8 +27,8 @@ open-computer-use（`ocu`）读取 Mac 应用的辅助功能树（accessibility 
 
 模型直接按 `e112`，不用去猜像素坐标；每次回复都会告诉它屏幕上变了什么。有两种用法：
 
-- **作为 MCP 服务**，接到你正在用的 agent 上（Claude Code、Codex、Cursor、Claude Desktop、
-  DeepSeek Harness……）。思考由你的 agent 来做，ocu 自己不需要模型 key。
+- **作为 MCP 服务**，接到你正在用的 agent 上（Claude Code、Codex、opencode、Cursor、
+  Claude Desktop、DeepSeek Harness……）。思考由你的 agent 来做，ocu 自己不需要模型 key。
 - **作为独立 agent**：`ocu run "<目标>"` 用任意兼容 OpenAI 接口的模型来规划（默认 DeepSeek）。
 
 ## 亮点
@@ -94,7 +94,7 @@ claude mcp add ocu -- ~/.local/share/ocu/ocu mcp
 ```
 
 然后对 agent 说类似这样的话：*"用 ocu 在计算器里算 789 × 36。"*
-Codex、Cursor、Claude Desktop 和 DeepSeek Harness 的接法见 [MCP 接入](docs/mcp.zh-CN.md)。
+Codex、opencode、Cursor、Claude Desktop 和 DeepSeek Harness 的接法见 [MCP 接入](docs/mcp.zh-CN.md)。
 
 **或者让 ocu 自己干：**
 
@@ -143,7 +143,7 @@ ocu 用你的权限操作你真实的桌面。光标覆盖层会显示它在哪�
 | | |
 | --- | --- |
 | [概念](docs/concepts.zh-CN.md) | 屏幕格式、ref、操作、变化回复、批量操作 |
-| [MCP 接入](docs/mcp.zh-CN.md) | 接入 Claude Code、Codex、Cursor、Claude Desktop 和 DeepSeek Harness，以及工具参考 |
+| [MCP 接入](docs/mcp.zh-CN.md) | 接入 Claude Code、Codex、opencode、Cursor、Claude Desktop 和 DeepSeek Harness，以及工具参考 |
 | [内置 agent](docs/agent.zh-CN.md) | `ocu run`：模型、批量、本地完成检查、动作缓存 |
 | [配置](docs/configuration.zh-CN.md) | 所有环境变量，以及规划和视觉模型的选择 |
 | [故障排查](docs/troubleshooting.zh-CN.md) | 权限、常见错误、已知限制 |

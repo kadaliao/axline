@@ -3,7 +3,7 @@
 **English** · [简体中文](mcp.zh-CN.md)
 
 `ocu mcp` runs an MCP server over stdio. The agent that calls it (Claude Code, Codex,
-Cursor, Claude Desktop, DeepSeek Harness…) does the thinking; ocu gives it a fast, exact
+opencode, Cursor, Claude Desktop, DeepSeek Harness…) does the thinking; ocu gives it a fast, exact
 view of a Mac app and a way to act on it. The core tools need no model key.
 
 - [Connect your agent](#connect-your-agent)
@@ -32,6 +32,37 @@ claude mcp add ocu -- ~/.local/share/ocu/ocu mcp
 command = "/Users/you/.local/share/ocu/ocu"
 args = ["mcp"]
 ```
+
+**opencode** 2.x
+
+```sh
+opencode mcp add ocu --global -- ~/.local/share/ocu/ocu mcp
+opencode mcp list
+```
+
+That adds the server to your global config, `~/.config/opencode/opencode.json` (or
+`opencode.jsonc`, if that is the file you have), and prints the path. Leave out
+`--global` to add it to the current project only. By hand, in the same file:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ocu": {
+        "type": "local",
+        "command": ["/Users/you/.local/share/ocu/ocu", "mcp"]
+      }
+    }
+  }
+}
+```
+
+The command and its arguments are one array, and settings go in `"environment"`, not
+`"env"`. opencode 1.x has no `servers` level: put `"ocu": {…}` straight under `"mcp"`.
+2.x reads that form too. ocu hasn't been tested under opencode's Code Mode, which is on
+by default; add `"codemode": false` to the server if its tools misbehave. See opencode's
+[MCP servers](https://opencode.ai/docs/mcp-servers/) page.
 
 **Cursor, Claude Desktop and other JSON configs** (`~/.cursor/mcp.json`,
 `~/Library/Application Support/Claude/claude_desktop_config.json`, …)
@@ -67,9 +98,10 @@ To pass settings, add them to the server's environment in your host's config, fo
 
 macOS checks the app that starts the server, not ocu itself:
 
-- **Command-line agents** (Claude Code, Codex): grant Accessibility to your terminal app.
-- **GUI apps** (Claude Desktop, Cursor, DeepSeek Harness): grant Accessibility to that
-  app, then quit and reopen it.
+- **Command-line agents** (Claude Code, Codex, opencode): grant Accessibility to your
+  terminal app.
+- **GUI apps** (Claude Desktop, Cursor, DeepSeek Harness, opencode's desktop app): grant
+  Accessibility to that app, then quit and reopen it.
 
 Accessibility is under System Settings > Privacy & Security > Accessibility. The
 `screenshot`, `click_visual` and `read_visual` tools also need Screen Recording, in the

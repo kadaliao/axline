@@ -28,8 +28,8 @@ short lines of text, one per element, each with a ref the model can act on:
 The model presses `e112` instead of guessing pixel coordinates, and each reply tells
 it what changed. You can use it in two ways:
 
-- **As an MCP server** for the agent you already use (Claude Code, Codex, Cursor,
-  Claude Desktop, DeepSeek Harness…). Your agent does the thinking; ocu needs no model
+- **As an MCP server** for the agent you already use (Claude Code, Codex, opencode,
+  Cursor, Claude Desktop, DeepSeek Harness…). Your agent does the thinking; ocu needs no model
   key of its own.
 - **As a standalone agent**: `ocu run "<goal>"` plans with any OpenAI-compatible model
   (DeepSeek by default).
@@ -105,7 +105,8 @@ claude mcp add ocu -- ~/.local/share/ocu/ocu mcp
 ```
 
 Then ask your agent something like *"Use ocu to work out 789 × 36 in Calculator."*
-For Codex, Cursor, Claude Desktop and DeepSeek Harness, see [MCP setup](docs/mcp.md).
+For Codex, opencode, Cursor, Claude Desktop and DeepSeek Harness, see
+[MCP setup](docs/mcp.md).
 
 **Or let ocu do it alone:**
 
@@ -158,7 +159,7 @@ acts, and every action is refused while the screen is locked.
 | | |
 | --- | --- |
 | [Concepts](docs/concepts.md) | The screen format, refs, actions, change replies, batches |
-| [MCP setup](docs/mcp.md) | Connecting Claude Code, Codex, Cursor, Claude Desktop and DeepSeek Harness, plus the tool reference |
+| [MCP setup](docs/mcp.md) | Connecting Claude Code, Codex, opencode, Cursor, Claude Desktop and DeepSeek Harness, plus the tool reference |
 | [Built-in agent](docs/agent.md) | `ocu run`: models, batching, the local finish check, the action cache |
 | [Configuration](docs/configuration.md) | Every environment variable, and model choices for planning and vision |
 | [Troubleshooting](docs/troubleshooting.md) | Permissions, common errors, known limits |

@@ -17,7 +17,7 @@ Screen Recording, and which planner, Jev and vision keys answer.
 **"Accessibility: not granted".** Grant Accessibility to the app that starts ocu, in
 System Settings > Privacy & Security > Accessibility, then quit and reopen that app.
 For the command line that is your terminal. Under MCP it is the host: Claude Desktop,
-Cursor, DeepSeek Harness, or the terminal running Claude Code or Codex.
+Cursor, DeepSeek Harness, or the terminal running Claude Code, Codex or opencode.
 
 **Granted, but reading an app fails.** `doctor` prints the error. A locked screen,
 or an app that is still launching, are the usual causes.

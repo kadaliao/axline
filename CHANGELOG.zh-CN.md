@@ -6,6 +6,10 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 ## [未发布]
 
+### 新增
+
+- `docs/mcp.zh-CN.md` 里加了 opencode 的接法：`opencode mcp add`，以及 opencode 2.x（`mcp.servers`）和 1.x 的手动配置。
+
 ## [0.7.1] - 2026-11-16
 
 修了 `open` 的一个问题，加了 Homebrew formula，并重跑了和 agent-desktop 的对比：同一个模型跑同样的四个任务，ocu 用了 84 秒、29 次工具调用、27 万输入 token，agent-desktop 用了 173 秒、73 次调用、214.5 万 token。详见[基准测试](docs/benchmarks.zh-CN.md#和-agent-desktop-对比)。
