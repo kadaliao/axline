@@ -687,7 +687,10 @@ func sessionItem(_ item: AXUIElement) -> Bool {
         let first = (attr(bar, kAXChildrenAttribute) as? [AXUIElement])?.first, CFEqual(first, top) else { return false }
   let items = attr(menu, kAXChildrenAttribute) as? [AXUIElement] ?? []
   let forceQuit = { (e: AXUIElement) in menuShortcut(e).map { $0.key == 53 && $0.flags.isSuperset(of: [.maskAlternate, .maskCommand]) } ?? false }
-  guard let at = items.firstIndex(where: { CFEqual($0, item) }), let fq = items.firstIndex(where: forceQuit) else { return false }
+  guard let at = items.firstIndex(where: { CFEqual($0, item) }) else { return false }
+  // Force Quit is found by its shortcut. If that can't be read, this can't tell which items follow it, so every item of
+  // the Apple menu counts: refusing About This Mac by mistake costs less than restarting the Mac by mistake.
+  guard let fq = items.firstIndex(where: forceQuit) else { return true }
   return at > fq
 }
 
@@ -1191,8 +1194,13 @@ func act(_ r: [String: Any]) -> [String: Any] {
     // Global point (top-left origin). Real click; the user's cursor is put back afterwards.
     guard let x = r["x"] as? Double, let y = r["y"] as? Double else { return ["error": "click_at needs x,y"] }
     let pt = CGPoint(x: x, y: y)
+    // An open menu's item at the point is judged as it is now, and the window isn't raised for it: raising closes the
+    // menu, and the click would land on whatever lies under it (on the fixture, a click_at on an open menu's item
+    // answered ok and clicked the window below, at 290,168).
+    let onMenu = appAt(pt).hit.flatMap(menuItemAt)
+    if let item = onMenu, let why = menuRefusal(item) { return ["error": why] }
     // Same as web clicks: a click during activation gets lost.
-    if focusTarget() { usleep(100_000) }
+    if onMenu == nil, focusTarget() { usleep(100_000) }
     // A point can be anywhere: on a denied app's window, or on an open menu's Lock Screen. ~1 ms (clickBlocked).
     let (owner, hit) = appAt(pt)
     if let a = owner, let why = refusedApp(a) { return ["error": why] }

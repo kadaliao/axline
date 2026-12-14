@@ -516,13 +516,15 @@ func buildMenus() {
   handler.markItem = item("Toggle Mark", #selector(Handler.mark(_:)), "j", [.command, .shift])
   let disabled = item("Unavailable", nil)
   disabled.isEnabled = false
-  // Stand-ins for system menu items, with their shortcuts: Finder's Empty Trash (shift+cmd+delete) and the Apple menu's
-  // Lock Screen (ctrl+cmd+q), titled in Chinese because the helper must refuse them by shortcut, whatever the language.
-  // Pressing these only logs, so the suite can also press them through the override. Nobody sends their keys: the
-  // system would take ctrl+cmd+q before the app.
+  // Stand-ins for Finder's Empty Trash items, with their shortcuts (shift+cmd+delete, and with option the one that
+  // doesn't ask), one titled in Chinese because the helper must refuse them by shortcut, whatever the language.
+  // Pressing these only logs, so the suite can also press them through the override. Nobody sends their keys.
+  // Not a copy of an Apple menu shortcut: an item here with ctrl+cmd+q reported that shortcut only until the Apple
+  // menu was first read; after that its AXMenuItemCmdChar was gone (the system's Lock Screen keeps it, macOS 26.7),
+  // so a test on it passed alone and failed after any Apple menu test.
   let emptyBin = item("Empty Bin", #selector(Handler.ping(_:)), "\u{8}", [.command, .shift])
-  let lock = item("锁定屏幕", #selector(Handler.ping(_:)), "q", [.command, .control])
-  top("Actions", [item("Ping", #selector(Handler.ping(_:)), "k"), handler.markItem, moreItem, disabled, emptyBin, lock])
+  let emptyNow = item("立即清倒废纸篓", #selector(Handler.ping(_:)), "\u{8}", [.command, .shift, .option])
+  top("Actions", [item("Ping", #selector(Handler.ping(_:)), "k"), handler.markItem, moreItem, disabled, emptyBin, emptyNow])
   NSApp.mainMenu = bar
 }
 

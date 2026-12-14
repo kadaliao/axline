@@ -503,34 +503,34 @@ export const cases: Case[] = [
     }
   } },
   { name: "menu: items with a blocked shortcut are refused, in any language", run: async (t) => {
-    for (const [title, does] of [["锁定屏幕", /ctrl\+cmd\+q, which locks the screen/], ["Empty Bin", /shift\+cmd\+delete, which empties the Trash/]] as const) {
+    for (const [title, does] of [["立即清倒废纸篓", /option\+shift\+cmd\+delete, which empties the Trash/], ["Empty Bin", /shift\+cmd\+delete, which empties the Trash/]] as const) {
       await t.act({ action: "menu", path: ["Actions", title] });
       t.check(does.test(t.reply.error ?? "") && /Nothing was pressed/.test(t.reply.error), `${title}: not refused, or the error doesn't say why`);
     }
-    await t.expectNoLog(/menu (锁定屏幕|Empty Bin)/);
+    await t.expectNoLog(/menu (立即清倒废纸篓|Empty Bin)/);
   } },
   { name: "menu: the override presses them (fixture stand-ins)", run: async (t) => {
     const h = t.helperWith({ AXLINE_ALLOW_SYSTEM_KEYS: "1" });
     await h.call({ cmd: "observe", app: FIXTURE, quiet: true });
-    await t.act({ action: "menu", path: ["Actions", "锁定屏幕"] }, h);
-    await t.expectLog("menu 锁定屏幕");
+    await t.act({ action: "menu", path: ["Actions", "立即清倒废纸篓"] }, h);
+    await t.expectLog("menu 立即清倒废纸篓");
     await t.act({ action: "menu", path: ["Actions", "Empty Bin"] }, h);
     await t.expectLog("menu Empty Bin");
   } },
   // An open menu's items are listed, so press{ref} and click_at could reach the same item without menu{path}.
   { name: "press and click_at: an open menu's item with a blocked shortcut is refused", run: async (t) => {
     await t.raw({ cmd: "act", action: "press", ref: (await t.find("MenuBarItem", "Actions")).ref });
-    const item = await t.find("MenuItem", "锁定屏幕");
+    const item = await t.find("MenuItem", "立即清倒废纸篓");
     await t.act({ action: "press", ref: item.ref });
-    t.check(/^refused: the menu item "锁定屏幕" has the shortcut ctrl\+cmd\+q/.test(t.reply.error ?? ""), "press not refused");
+    t.check(/^refused: the menu item "立即清倒废纸篓" has the shortcut option\+shift\+cmd\+delete/.test(t.reply.error ?? ""), "press not refused");
     await t.stopWatch();
     t.check(!Object.keys(t.report.posted ?? {}).length, `press posted input: ${JSON.stringify(t.report.posted)}`);
     const f = item.f!;
     await t.act({ action: "click_at", x: f[0] + f[2] / 2, y: f[1] + f[3] / 2 });
-    t.check(/^refused: the menu item "锁定屏幕"/.test(t.reply.error ?? ""), "click_at not refused");
+    t.check(/^refused: the menu item "立即清倒废纸篓"/.test(t.reply.error ?? ""), "click_at not refused");
     await t.stopWatch();
     t.check(!Object.keys(t.report.posted ?? {}).length, `click_at posted input: ${JSON.stringify(t.report.posted)}`);
-    await t.expectNoLog(/menu 锁定屏幕/);
+    await t.expectNoLog(/menu 立即清倒废纸篓/);
   } },
 
   { name: "screenshot: the fixture's window", run: async (t) => {
