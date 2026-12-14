@@ -111,7 +111,7 @@ In implementation order.
 | 04 | [Fixture app and local end-to-end tests](plans/04-fixture-app.md) | P1 | – | done |
 | 05 | [Electron apps and dense windows](plans/05-electron-and-dense-apps.md) | P1 | (01, 04) | planned |
 | 06 | [Working without taking focus](plans/06-background-operation.md) | P1 | 04, 01 | planned |
-| 07 | [Password fields and protected apps](plans/07-safety.md) | P1 | 04 | planned |
+| 07 | [Password fields and protected apps](plans/07-safety.md) | P1 | 04 | in progress |
 | 08 | [Homebrew and Intel builds](plans/08-distribution.md) | P1 | 02 | in progress |
 | 14 | [Local text recognition for sparse windows](plans/14-local-ocr.md) | P1 | (05, 01) | planned |
 | 16 | [Client setup and an agent skill](plans/16-client-setup-and-skill.md) | P1 | (08) | planned |

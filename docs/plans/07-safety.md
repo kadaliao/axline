@@ -1,6 +1,6 @@
 # 07. Password fields and protected apps
 
-- **Status:** planned
+- **Status:** in progress
 - **Priority:** P1. Small, and it closes risks before more people use axline.
 - **Depends on:** 04 (fixture has a secure field)
 - **Size:** one session
@@ -9,19 +9,33 @@
 
 axline reads screens and types for a model.
 
-- **Password fields** may be listed today, not dropped. `AXSecureTextField` is not in
-  `interactiveRoles`, but AppKit's secure fields usually report the role `AXTextField`
-  with the subrole `AXSecureTextField` (agent-desktop checks "role or subrole" for this
-  reason), and `collect` looks only at the role. If so, they come out as `TextField`
-  lines, and `Node.label` uses `AXValue` when the field has no title or description. What a secure field's `AXValue` returns (empty, bullets or the
-  text) hasn't been checked; check it with the fixture first. `type` without a ref
-  lands in a focused password field either way: `focusedText` accepts any element whose
-  role is `AXTextField`.
+- **Password fields are listed with their length.** Checked on the fixture's
+  `NSSecureTextField` (macOS 26.7): it reports the role `AXTextField` with the subrole
+  `AXSecureTextField` (agent-desktop checks "role or subrole" for this reason), and
+  `collect` looks only at the role, so it comes out as a `TextField` line. With 5
+  characters typed, its `AXValue` is 5 × U+F79A (a private-use masking character), and
+  `item` lists that as the field's value: the length leaks, and `find_text` for that
+  character finds the field. `Node.label` would use the same value when the field has no
+  title or description. Two more paths read it: `innerText` reads `AXValue` of any
+  `AXTextField` inside a row to label the row, and `findText` reads `AXValue` of every
+  element. `AXSelectedText` on the field answers success and changes nothing, so typing
+  into it already goes by the keyboard.
+- **`type` without a ref lands in a focused password field**: `focusedText` accepts any
+  element whose role is `AXTextField`, and when no text element has focus the text goes
+  by the keyboard to whatever has it, a field whose role is `AXSecureTextField`
+  included.
 - **Nothing refuses** to act on Keychain Access or a password manager. (The login
   window and the Dock are out of reach only as a side effect; see step 3.)
 - **`key` sends any shortcut**, including the ones that lock the screen, log out or
   empty the Trash, and `menu{path}` presses the same items in the Apple and Finder
-  menus.
+  menus. So does `press{ref}` on a `MenuItem` of an open menu (observe lists them), and
+  `click_at` at its position.
+- **The Apple menu also holds hidden alternates** that act without asking. Read from
+  the fixture's Apple menu (its items come from the system, in the system language):
+  "Restart" and "Shut Down" (modifiers 10: option, no command key, no shortcut) next to
+  "Restart…" and "Shut Down…", "Force Quit <app>" (shift+option+cmd+escape, quits the
+  front app at once) and "Log Out <user>" (option+shift+cmd+q). `pressMenu` matches
+  titles exactly first, so `menu{path:["Apple","Shut Down"]}` reaches the alternate.
 - `SECURITY.md` promises that axline doesn't read or send more than it should. These are
   the places where that is easiest to break.
 
@@ -68,10 +82,15 @@ Apache-2.0), read on 2026-12-14:
 1. **List secure fields** as `e… SecureTextField "Password"`, never with a value. Detect
    them by role or subrole (`Node` already reads `kAXSubroleAttribute`). Make sure no
    path reads their value: `observe` (`item` and `Node.label`), `find_text`, `innerText`
-   and the change replies.
+   and the change replies. `Node` reads the value in the same round trip as the role, so
+   it is dropped there, before anything uses it. In the core, `SecureTextField` joins the
+   roles whose text is no proof for the agent's finish check (its label would otherwise
+   count as content, where `TextField` did not).
 2. **Typing into them** works only with an explicit `ref` to the secure field. `type`
    without a ref refuses when the focused element is secure ("pass the ref of the
-   password field"). The reply never repeats the text.
+   password field"), also on the keyboard path. With a ref, skip `insertText`: it reads
+   the value to compare, and the fixture's field ignores `AXSelectedText` anyway. The
+   reply never repeats the text.
 3. **Protected apps.** `loginwindow` and `WindowServer` are already out of reach:
    `runningApp` and `frontmostApp` in `main.swift` only consider apps whose activation
    policy is `.regular`. On the maintainer's Mac (macOS 26.7) `loginwindow`, the Dock,
@@ -83,6 +102,12 @@ Apache-2.0), read on 2026-12-14:
    nothing to protect here. Add a user list, `AXLINE_DENY_APPS` (names or bundle ids),
    refused entirely, for password managers and banking apps, with the error code
    `app_denied` once plan 09's codes exist. Suggest it in the README safety section.
+   "Entirely" means every way in: `observe`, `open_app` and `open_url` (checked before
+   launching), input when no app was observed (it goes to the frontmost app), and
+   `click_at` or `scroll` at a point where a denied app's window is.
+
+   All of these checks go in the helper: it serves the CLI agent, the MCP server and any
+   other client of its protocol, so a check in the core alone could be bypassed.
 4. **System shortcuts.** Refuse these in `key`, before anything is sent:
    - `ctrl+cmd+q` (lock screen). axline refuses every action while the screen is locked
      (`screenLockedCached` in `act`, `screenLocked` in `observe`), so an agent that locks
@@ -105,11 +130,22 @@ Apache-2.0), read on 2026-12-14:
    flag relies on its guide telling agents to ask first.
 
    The same items are in menus: Apple menu > Lock Screen and Log Out, Finder > Empty
-   Trash, Apple menu > Force Quit. `menu{path}` must refuse them too. Titles are
-   localized, so compare the pressed item's `AXMenuItemCmdChar` and
-   `AXMenuItemCmdModifiers` with the blocked list instead of its title, and refuse an
-   item in the Apple menu whose shortcut matches. Test with the system language set to
-   Chinese.
+   Trash, Apple menu > Force Quit. `menu{path}` must refuse them too, and so must
+   `press{ref}` on such a `MenuItem` and `click_at` on one. Titles are localized, so
+   compare the pressed item's `AXMenuItemCmdChar`, `AXMenuItemCmdVirtualKey`,
+   `AXMenuItemCmdGlyph` and `AXMenuItemCmdModifiers` with the blocked list instead of its
+   title (Force Quit reports char `⎋`, virtual key 53, glyph 27), in any menu: an item
+   with one of these shortcuts is the system's, or shadowed by it. In the Apple menu,
+   also refuse every item after Force Quit (Sleep, Restart, Shut Down and their
+   alternates, Lock Screen, Log Out): the alternates have no shortcut to compare, and
+   restart or shut down without asking. That is position, not title, so it holds in any
+   language.
+
+   The Apple menu follows the system language, not the app's: a fixture copy that
+   declares `zh-Hans`, launched with `-AppleLanguages (zh-Hans)`, got a Chinese app menu
+   and an English Apple menu. Testing the real Apple menu in Chinese would mean changing
+   the system language. Instead the fixture gets its own items with these shortcuts, one
+   with a Chinese title: pressing those is harmless, so they also prove the override.
 5. **Quitting.** Keep `cmd+q` allowed, unlike Orca and agent-desktop: agents
    legitimately quit apps, axline has no quit action, and apps with unsaved work ask
    before they quit. Make sure the reply says plainly
@@ -117,16 +153,24 @@ Apache-2.0), read on 2026-12-14:
    frontmost app when the observed one is gone). Add friction like `--force` only if a
    real incident shows it is needed.
 6. **Redaction for later traces** (plan 12): a helper that blanks secure values and
-   labels from any log line.
+   labels from any log line. The helper never sends a secure value, so what is left is
+   the text a step types into a password field: the agent's log lines and step log
+   carry the step, and the action cache would write it to disk. Blank it there, and
+   don't cache a run that typed into a password field.
 7. Tests. In the fixture suite: the secure field's value never appears, typing works
    with a ref and is refused without one, and denied apps are refused. In the core, if
    the key check lives there, or a helper self-test otherwise: every blocked combination,
-   with extra modifiers and aliases, is refused, and `cmd+q` is not.
+   with extra modifiers and aliases, is refused, and `cmd+q` is not. Never send a
+   lock-screen, log-out or empty-Trash shortcut to the system to test this: check the
+   decision first through a helper command that only decides, and prove the allowed
+   path with harmless stand-ins (the fixture's own items, a fixture shortcut added to
+   the list for the test).
 
 ## Done when
 
 - The fixture shows secure fields listed without values, and every refusal above works.
-- `key{key:"ctrl+cmd+q"}` and `menu{path:[…, "Lock Screen"]}` (in English and Chinese)
-  are refused without locking the screen, and work with `AXLINE_ALLOW_SYSTEM_KEYS=1`.
+- `key{key:"ctrl+cmd+q"}` and `menu{path:[…, "Lock Screen"]}` are refused without
+  locking the screen (the fixture's Chinese-titled item with that shortcut too), and the
+  decision allows them with `AXLINE_ALLOW_SYSTEM_KEYS=1`.
 - `SECURITY.md`, configuration, concepts and README safety text are updated in both
   languages, with changelog entries.
