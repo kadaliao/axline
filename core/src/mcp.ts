@@ -18,7 +18,7 @@ import { z } from "zod";
 import { MacDriver, render, type Observation } from "./driver.ts";
 import { runTask } from "./agent.ts";
 import { VERSION } from "./version.ts";
-import { describe, runSteps, settle, shape } from "./screen.ts";
+import { actReply, describe, runSteps, runWait, settle, shape, type StepResult } from "./screen.ts";
 
 const driver = new MacDriver();
 const env = process.env;
@@ -51,6 +51,7 @@ Picking an action:
 - Repeated keys: key{key:"down", repeat:5} instead of listing the same key many times.
 - Finder sizes: select the folder and use cmd+i; with many files selected, use cmd+ctrl+i (one summary window), not cmd+i (one window per file).
 - Open things with open_app / open_url instead of clicking around Finder or the Dock.
+- Slow work (export, download, page load): wait{text} (or ref+state) returns once it holds. Don't poll with observe or sleep.
 When stuck:
 - Watch "other windows of this app": an action may open several windows at once. Close extras in one batch or with a "close all" shortcut instead of one per step.
 - "did not change" means the action had no effect: pick a different element, try the menu or a shortcut. Don't repeat the same action.
@@ -66,8 +67,8 @@ let lastObs: Observation | undefined;  // what the caller last saw (its refs are
 let diffsInRow = 0;                    // change-only replies since the caller last got the full screen
 
 /** The screen part of a reply: what changed since the caller's last view (see screen.ts describe). */
-const show = (o: Observation) => {
-  const r = describe(lastObs, o, diffsInRow);
+const show = (o: Observation, waited = false) => {
+  const r = describe(lastObs, o, diffsInRow, { waited });
   diffsInRow = r.kind === "diff" ? diffsInRow + 1 : r.kind === "full" ? 0 : diffsInRow;
   lastObs = o;
   return r.text;
@@ -95,14 +96,18 @@ server.tool("observe",
   async ({ app }) => { if (app) lastApp = app; lastObs = await driver.observe(lastApp); diffsInRow = 0; return text(render(lastObs)); });
 
 const one = {
-  action: z.enum(["press", "open", "set_value", "type", "key", "open_app", "open_url", "menu", "find_text", "click_at", "scroll"]),
+  action: z.enum(["press", "open", "set_value", "type", "key", "open_app", "open_url", "menu", "find_text", "click_at", "scroll", "wait"]),
   ref: z.string().optional(), text: z.string().optional(), key: z.string().optional(), name: z.string().optional(),
   url: z.string().optional(), path: z.array(z.string()).optional(), x: z.number().optional(), y: z.number().optional(),
   repeat: z.number().int().min(1).max(50).optional(), extend: z.boolean().optional(),
   direction: z.enum(["up", "down"]).optional(), amount: z.number().int().optional(),
+  // A timeout over the maximum is cut to it rather than refused: a refused call costs the caller a turn.
+  gone: z.boolean().optional(), state: z.enum(["enabled", "checked", "selected"]).optional(), timeout: z.number().optional(),
 };
 /** Run one action, keeping track of which app later calls should read. */
-async function run(a: any) {
+async function run(a: any): Promise<StepResult> {
+  // Waits read the named app without following the frontmost one (as read() does): it may still be starting.
+  if (a.action === "wait") return runWait(() => driver.observe(lastApp, { quiet: true }), a, lastObs);
   if (a.action === "open_app" && a.name) lastApp = a.name;
   if (a.action === "open_url") lastApp = undefined;  // the browser comes forward
   return driver.act(a.action === "find_text" ? { action: "find_text", query: a.text } : a);
@@ -111,16 +116,19 @@ server.tool("act",
   "Perform one action, then return what changed on screen (see the server instructions; first time or after a big change, the full screen). " +
   "press{ref, extend?} (on a row or file: select it; extend adds to selection) | open{ref} double click: open a file, folder or row | set_value{ref,text} | type{text, ref?} (ref = insert into that field) | key{key, repeat?} e.g. \"cmd+shift+g\", \"return\" | scroll{ref?, direction, amount?} | " +
   "open_app{name} | open_url{url} | menu{path:[\"File\",\"New Folder\"]} | find_text{text} search the whole window, incl. off-screen text | " +
+  "wait{text?, gone?, ref?, state?, timeout?} until the text shows (gone: goes) or ref is \"enabled\"/\"checked\"/\"selected\"; timeout in s, default 30, max 120 | " +
   "click_at{x,y} global screen point. Keyboard actions bring the observed app forward first. " +
   "Work from refs: the reply already shows the new screen (menus and popups included), so don't take your own screenshots or guess coordinates; " +
   "use the screenshot tools only when the element really isn't listed.",
   { ...one, then: z.array(z.object(one)).optional().describe("more actions to run right after, in order, with refs you already have (e.g. a run of keypad presses). " +
-    "After a step that changes the screen the batch waits for it to settle; a later step whose element has gone stops the batch with \"unknown ref\". Stops at the first error") },
+    "After a step that changes the screen the batch waits for it to settle; a later step whose element has gone stops the batch with \"unknown ref\". Stops at the first error or unmet wait") },
   async ({ then, ...a }) => {
-    const { results, screen } = await runSteps([a, ...(then ?? [])], run, (before) => settled(before, true), lastObs && shape(lastObs));
+    const steps = [a, ...(then ?? [])];
+    const { results, screen } = await runSteps(steps, run, (before) => settled(before, true), lastObs && shape(lastObs));
     if (!then?.length && a.action === "find_text") return text(JSON.stringify(results[0]));
-    const head = then?.length ? `results: ${JSON.stringify(results)}` : `result: ${JSON.stringify(results[0])}`;
-    return text(`${head}\n\n${show(await settled(screen))}`);
+    // A batch that ended with a wait replies with the wait's last read: settling again would raise the window.
+    const last = results.at(-1)?.obs ?? await settled(screen);
+    return text(actReply(results, steps.length > 1, show(last, steps.slice(0, results.length).every((s) => s.action === "wait"))));
   });
 
 if (hasVision) server.tool("click_visual", "Screenshot fallback for apps with little accessibility info (canvas, games, some Electron apps): a vision model finds the described element and clicks it.",

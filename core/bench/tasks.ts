@@ -37,6 +37,18 @@ export const tasks: Task[] = [
   { id: "panel-open-folder", goal: `在文本编辑里按 cmd+o 调出“打开”面板，在面板里进入“下载”文件夹里的 ${TOKEN}-panel 文件夹（不要打开文件，停在面板里）`,
     setup: `mkdir -p ~/Downloads/${TOKEN}-panel/inner-${TOKEN} && open -a TextEdit`, verify: re(`inner-${TOKEN}`),
     cleanup: `${osa('tell application "System Events" to key code 53')}; rm -r ~/Downloads/${TOKEN}-panel` },
+  // A slow step (plan 11): the file shows up about 6.5 s into the task (8 s after setup, which run.ts follows with
+  // 1.5 s), longer than settling waits (3 s). 2026-12-14: 3/3 with one wait each, 3 to 5 planner calls; 0.7.1,
+  // without wait, 2/2 with 8 and 9 calls spent polling with find_text and read_visual (docs/plans/11-waits.md).
+  { id: "finder-wait-file", goal: `访达窗口显示着 ${TOKEN}-slow 文件夹。过几秒里面会出现 ready-${TOKEN}.txt 文件，等它出现后打开它`,
+    // Only the subshell goes to the background (after ";", not "&&"), with its output away from run.ts's pipe:
+    // backgrounding the whole "&&" list kept the pipe open, so setup blocked 8 s and the file was there at once.
+    setup: `mkdir -p ~/Downloads/${TOKEN}-slow && open ~/Downloads/${TOKEN}-slow; ` +
+      `(sleep 8; echo "${TOKEN} slow" > ~/Downloads/${TOKEN}-slow/ready-${TOKEN}.txt) </dev/null >/dev/null 2>&1 &`,
+    verify: { sh: `${osa('tell application "TextEdit" to get name of every document')} | grep -q ready-${TOKEN}` },
+    // Finder refuses "close every window whose name is …" (error -10010): close them one by one.
+    cleanup: `${osa(`tell application "Finder"\nrepeat with w in (get every Finder window)\nif name of w is "${TOKEN}-slow" then close w\nend repeat\nend tell`)}; ` +
+      `${osa(`tell application "TextEdit" to close (every document whose name starts with "ready-${TOKEN}") saving no`)}; rm -r ~/Downloads/${TOKEN}-slow` },
   { id: "safari-link", goal: "在 Safari 打开 example.com，然后点击页面上的链接", setup: "open -a Safari https://www.apple.com/cn/", verify: /iana/i },
 
   // Harder: cross-app, multi-stage, or needs reading + reasoning.

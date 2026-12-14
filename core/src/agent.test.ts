@@ -603,3 +603,87 @@ describe("decide", () => {
     });
   });
 });
+
+describe("wait steps", () => {
+  beforeEach(() => { Object.assign(waits, { waitPoll: 10, waitPollMax: 30, waitDefault: 2000, waitMax: 3000 }); });
+  /** Preview-like export: "导出完成" shows up `lag` ms after pressing 导出 (never, for -1), and 继续 is enabled then. */
+  const exporter = (lag: number) => new Fake("预览", "报告", [el("e1", "Button", "导出"), el("e2", "Text", "报告.pdf"),
+    { ...el("e3", "Button", "继续"), state: ["disabled"] }, ...["文件", "编辑", "显示", "前往", "工具", "窗口"].map((m, i) => el(`e${50 + i}`, "MenuBarItem", m))], (a, f) => {
+    if (a.action === "press" && a.ref === "e1" && lag >= 0) later(lag, () => { f.els = [...f.els, el("e4", "Text", "导出完成")]; f.el("e3")!.state = undefined; });
+  });
+  const waitFor = (more: object = {}): Step => ({ action: "wait", text: "导出完成", ...more } as Step);
+
+  test("waits past the settle maximum with quiet reads, then the planner sees the finished screen", async () => {
+    const f = exporter(700);  // longer than waits.max (600 here): settling alone would give up first
+    await f.act({ action: "press", ref: "e1" });  // the export is already running
+    const p = planner([waitFor()], (_h, obs) => {
+      expect(obs.elements.some((e) => e.label === "导出完成")).toBe(true);
+      return [{ action: "done", summary: "exported" }];
+    });
+    const r = await runTask("export", { driver: f, decide: p.decide, noCache: true });
+    expect(r).toMatchObject({ ok: true, turns: 2 });
+    expect(p.calls[1].history[0]).toMatch(/^\{"action":"wait","text":"导出完成"\} -> met after \d+ ms$/);
+    expect(r.steps[0].wait_ms).toBeGreaterThanOrEqual(600);
+    // Between the first turn's observe and the second's, only the wait read, and every read was quiet.
+    expect(f.quiet.length).toBeGreaterThan(7);
+    expect(f.quiet.slice(1, -1).every((q) => q)).toBe(true);
+  });
+
+  test("a met wait is no proof: done{expect} on the text it waited for goes to the planner", async () => {
+    const f = exporter(100);
+    const p = planner([press("e1"), waitFor(), { action: "done", summary: "exported", expect: "导出完成" }],
+      [{ action: "done", summary: "exported" }]);
+    const r = await runTask("export", { driver: f, decide: p.decide, noCache: true });
+    expect(r).toMatchObject({ ok: true, turns: 2 });
+    expect(r.steps.find((s) => (s.step as Step).action === "done")!.error).toBe("not confirmed");
+    expect(p.calls[1].history.at(-1)).toContain("not confirmed");
+  });
+
+  test("a wait that times out tells the planner, doesn't fail the run, and ends the batch", async () => {
+    const f = exporter(-1);
+    const p = planner([press("e1"), waitFor({ timeout: 0.2 }), press("e3"), { action: "done", summary: "exported", expect: "导出完成" }],
+      [{ action: "done", summary: "the export did not finish" }]);
+    const t0 = performance.now();
+    const r = await runTask("export", { driver: f, decide: p.decide, noCache: true });
+    expect(performance.now() - t0).toBeLessThan(1500);
+    expect(r).toMatchObject({ ok: true, turns: 2, summary: "the export did not finish" });
+    expect(p.calls[1].history.at(-1)).toMatch(/-> not met in time\. The steps before it did run: don't redo them\..* \(waited 0\.\d s\)$/);
+    expect(f.log).not.toContain("press e3");
+    expect(r.steps.map((s) => [(s.step as Step).action, s.error])).toEqual([["press", undefined], ["wait", "not met"], ["done", undefined]]);
+    expect(p.calls[1].obs.elements.some((e) => e.label === "导出完成")).toBe(false);  // planned on the wait's last read
+  });
+
+  test("wait for a button to be enabled, then press it in the same batch", async () => {
+    const f = exporter(100);
+    const p = planner([press("e1"), { action: "wait", ref: "e3", state: "enabled" } as Step, press("e3")], [{ action: "done", summary: "continued" }]);
+    const r = await runTask("export and continue", { driver: f, decide: p.decide, noCache: true });
+    expect(r).toMatchObject({ ok: true, turns: 2 });
+    expect(p.calls[1].history.length).toBe(3);  // all three ran in the first turn
+    expect(f.log).toContain("press e3");
+  });
+
+  test("a wait on a ref that isn't on the screen fails at once", async () => {
+    const f = exporter(100);
+    const p = planner([{ action: "wait", ref: "e9", state: "enabled" } as Step], [{ action: "done", summary: "x" }]);
+    const t0 = performance.now();
+    await runTask("x", { driver: f, decide: p.decide, noCache: true });
+    expect(performance.now() - t0).toBeLessThan(300);
+    expect(p.calls[1].history[0]).toEndWith("-> unknown ref");
+  });
+
+  test("a recorded wait is replayed: the replay waits too, then the planner checks", async () => {
+    const goal = "导出报告并等它完成";
+    const run1 = planner([press("e1"), waitFor()], [{ action: "done", summary: "exported" }]);
+    expect(await runTask(goal, { driver: exporter(100), decide: run1.decide })).toMatchObject({ ok: true });
+    const f = exporter(300);
+    const run2 = planner((history, obs) => {
+      expect(history.at(-1)).toStartWith("(the steps above were replayed from a previous successful run");
+      expect(obs.elements.some((e) => e.label === "导出完成")).toBe(true);  // the replay waited for it
+      return [{ action: "done", summary: "exported" }];
+    });
+    const r = await runTask(goal, { driver: f, decide: run2.decide });
+    expect(r.ok).toBe(true);
+    expect(run2.calls.length).toBe(1);
+    expect(r.steps.filter((s) => s.tier === "cache").map((s) => (s.step as Step).action)).toEqual(["press", "wait"]);
+  });
+});

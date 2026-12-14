@@ -10,6 +10,8 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 - `ocu --version`（或 `ocu version`）打印 `ocu <版本> (<架构>, helper <路径>)`，`ocu doctor` 第一行也打印这一行。bug 反馈里要填的就是它。
 - 每个 PR 和每次推送到 `master` 都跑 CI：单元测试、类型检查、文档检查和 helper 构建，用 GitHub 托管的 Apple 芯片 Mac。
+- `wait` 操作，可以单独用，也可以放进批量：`wait{text}` 等一段文字出现，加 `gone: true` 等它消失，`wait{ref, state}` 等一个元素变成可用、勾选或选中。它只做静默读取，应用或窗口还没出现时会继续读，超过 `timeout` 秒（默认 30，最多 120）就放弃并返回 `met: false`。内置 agent 的规划模型也能用它；`wait` 永远不算目标达成的证据。见[等待某个条件](docs/concepts.zh-CN.md#等待某个条件)。
+- helper 的端到端测试：`bun tests/e2e/run.ts` 操作一个夹具应用，每种控件都有一个；每次操作后检查应用实际收到了什么，以及这次操作有没有抢焦点、有没有动指针。helper 现在还做不到的事标成预期失败，并写明由哪个计划来修。详见[参与贡献](CONTRIBUTING.zh-CN.md#端到端测试)。
 
 ### 变更
 

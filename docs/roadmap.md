@@ -69,14 +69,14 @@ In implementation order.
 | 01 | [Reproducible comparison benchmark](plans/01-vs-benchmark.md) | P0 | – | planned |
 | 02 | [CI and a version command](plans/02-ci-and-version.md) | P0 | – | in progress |
 | 03 | [Opening items in Finder and file views](plans/03-open-items.md) | P0 | (01) | done |
-| 04 | [Fixture app and local end-to-end tests](plans/04-fixture-app.md) | P1 | – | planned |
+| 04 | [Fixture app and local end-to-end tests](plans/04-fixture-app.md) | P1 | – | done |
 | 05 | [Electron apps and dense windows](plans/05-electron-and-dense-apps.md) | P1 | (01, 04) | planned |
 | 06 | [Working without taking focus](plans/06-background-operation.md) | P1 | 04, 01 | planned |
 | 07 | [Password fields and protected apps](plans/07-safety.md) | P1 | 04 | planned |
 | 08 | [Homebrew and Intel builds](plans/08-distribution.md) | P1 | 02 | planned |
 | 09 | [Per-action results and error codes](plans/09-delivery-and-errors.md) | P2 | 04, 03 | planned |
 | 10 | [Context menus, popovers, menu bar extras, windows](plans/10-surfaces-and-windows.md) | P2 | 04 | planned |
-| 11 | [Waiting for a condition](plans/11-waits.md) | P2 | – | planned |
+| 11 | [Waiting for a condition](plans/11-waits.md) | P2 | (04) | done |
 | 12 | [Trace recording](plans/12-traces.md) | P2 | 07 | planned |
 | 13 | [Using ocu from the shell](plans/13-cli-sessions.md) | P3 | 09 | planned |
 

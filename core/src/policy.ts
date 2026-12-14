@@ -1,12 +1,13 @@
 // Tiered decision: fast path first (Jev endpoint or local rules), LLM planner as fallback.
 import type { Action, Observation } from "./driver.ts";
 import { render } from "./driver.ts";
+import type { WaitFor } from "./screen.ts";
 
 /** done.expect: text that shows up on screen once the goal is achieved (any of them, for a list). */
 export type Expect = string | string[];
 export type Step = Action | { action: "done"; summary: string; expect?: Expect } | { action: "note"; text: string }
-  | { action: "click_visual"; target: string } | { action: "read_visual"; question: string };
-export type ActStep = Exclude<Step, { action: "done" } | { action: "note" } | { action: "click_visual" } | { action: "read_visual" }>;
+  | { action: "click_visual"; target: string } | { action: "read_visual"; question: string } | ({ action: "wait" } & WaitFor);
+export type ActStep = Exclude<Step, { action: "done" } | { action: "note" } | { action: "click_visual" } | { action: "read_visual" } | { action: "wait" }>;
 type Msg = { role: "system" | "user" | "assistant"; content: string };
 
 const env = process.env;
@@ -20,7 +21,7 @@ const BATCH = `Send in one reply every step you can already predict, one JSON ob
 - Steps with a ref act on the screen you were shown. Refs are stable: an element keeps its ref while it is on screen.
 - After a step that changes the screen (press, open, menu, open_app, open_url, a key combo or return), the batch waits for
   the screen to settle, then goes on with steps that need no ref (key, type without ref, menu, open_app, open_url,
-  find_text, read_visual, note, done) and with steps whose element is still there unchanged after a small change
+  find_text, read_visual, wait, note, done) and with steps whose element is still there unchanged after a small change
   (select all, then press Bold). Any other step with a ref ends the batch; you then see the new screen.
   A run of presses (calculator keys) goes straight on with the refs you were shown.
 - Don't guess the layout of a panel, bar or dialog you have not seen yet (which field tab reaches, what return does
@@ -42,7 +43,8 @@ Examples:
 - a page two levels down, or "open a page, then click something on it": do the first part and end the reply,
   because the next press needs refs from the new screen
 - a question about the screen ("which option is selected?"): open the page and end the reply; answer next turn
-- formatting (bold, a checkbox): do it and end the reply; check the screen, then done`;
+- formatting (bold, a checkbox): do it and end the reply; check the screen, then done
+- a slow step: press Export, wait for "Export complete", end the reply`;
 export const SYSTEM = `You operate a macOS computer through its accessibility tree.
 Each turn you see the goal, history and the current elements, one per line: ref Role "label".
 ${STATE}
@@ -56,6 +58,7 @@ Actions:
 {"action":"read_visual","question":"What does the chat window say?"} (screenshot + vision model, takes seconds; the answer appears in history)
 {"action":"find_text","query":"Born"} (search ALL text in the window, including what the list above cut off; results appear in history)
 {"action":"note","text":"page title is Example Domain"} (remember a fact you will need later, e.g. before switching apps)
+{"action":"wait","text":"Export complete"} (for slow work: until the text shows, up to "timeout" seconds, default 30, max 120; "gone":true: until it goes; "ref"+"state":"enabled"/"checked"/"selected": until that element is)
 ${DONE}
 Calculators apply operator precedence and have no parentheses: press = to get intermediate results first.
 The element list is truncated on long pages: to read specific content, use find_text first; read_visual only for what neither shows.

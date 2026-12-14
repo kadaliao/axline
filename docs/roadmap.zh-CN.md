@@ -56,14 +56,14 @@ ocu 是让调用方花最少轮数和 token 的 macOS 操作层，外加一个�
 | 01 | [可复现的对比基准](plans/01-vs-benchmark.md) | P0 | – | 计划中 |
 | 02 | [CI 和版本命令](plans/02-ci-and-version.md) | P0 | – | 进行中 |
 | 03 | [在访达和文件视图里打开项目](plans/03-open-items.md) | P0 | (01) | 已完成 |
-| 04 | [夹具应用和本地端到端测试](plans/04-fixture-app.md) | P1 | – | 计划中 |
+| 04 | [夹具应用和本地端到端测试](plans/04-fixture-app.md) | P1 | – | 已完成 |
 | 05 | [Electron 应用和密集窗口](plans/05-electron-and-dense-apps.md) | P1 | (01, 04) | 计划中 |
 | 06 | [不抢焦点地操作](plans/06-background-operation.md) | P1 | 04, 01 | 计划中 |
 | 07 | [密码框和受保护的应用](plans/07-safety.md) | P1 | 04 | 计划中 |
 | 08 | [Homebrew 和 Intel 构建](plans/08-distribution.md) | P1 | 02 | 计划中 |
 | 09 | [逐个操作的结果和错误码](plans/09-delivery-and-errors.md) | P2 | 04, 03 | 计划中 |
 | 10 | [右键菜单、弹出框、菜单栏图标、多窗口](plans/10-surfaces-and-windows.md) | P2 | 04 | 计划中 |
-| 11 | [等待某个条件](plans/11-waits.md) | P2 | – | 计划中 |
+| 11 | [等待某个条件](plans/11-waits.md) | P2 | (04) | 已完成 |
 | 12 | [Trace 记录](plans/12-traces.md) | P2 | 07 | 计划中 |
 | 13 | [在 shell 里使用 ocu](plans/13-cli-sessions.md) | P3 | 09 | 计划中 |
 

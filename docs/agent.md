@@ -56,7 +56,7 @@ The planner sends a batch of steps per turn.
 waits for the screen to settle and then goes on with two kinds of steps:
 
 - steps that need no ref: keys, typing into the focused field, menus, opening apps or
-  URLs, `find_text`;
+  URLs, `find_text`, `wait` for a text;
 - steps whose element is still there, unchanged, after a small change (select all, then
   Bold).
 
@@ -80,6 +80,12 @@ finishes without asking the planner again. The check is strict:
 
 When in doubt, the planner looks. Without `expect`, `done` needs a look at the screen
 first.
+
+**Waits.** The planner can [wait for a condition](concepts.md#waiting-for-a-condition)
+inside a batch ("press Export, wait for `Export complete`"). A wait that is met lets the
+batch go on, but it is no proof: the screens it read count as seen, so the text it
+waited for can't serve as `expect`. A wait that runs out ends the batch and tells the
+planner, which carries on from the screen as it is.
 
 ## Guards
 

@@ -105,6 +105,7 @@ macOS 检查的是启动这个服务的应用，而不是 ocu 本身：
 - 先调用一次 `observe {app: "…"}`。之后每次 `act` 的回复都会给出新屏幕，很少需要再单独 observe。
 - 可预料的步骤（按计算器的数字键、全选再加粗）用 `then` 批量执行。
 - 输入框用 `set_value`，命令用 `menu{path}` 或快捷键，长页面用 `find_text` 来读。
+- 慢的操作（导出、下载、网页加载）用 `act {action:"wait", text:"…"}`，文字一出现就返回，不用一遍遍 observe 或 sleep。
 - 收到 `did not change` 后换个办法，不要重复同一个操作。
 - 收到 `unknown ref` 后，用最新回复里的 ref。
 - 元素列表很稀疏时（画布、游戏），先 `screenshot` 再 `click_at`，或者用 `click_visual`。

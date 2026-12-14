@@ -9,6 +9,7 @@ callers and the built-in agent see the same screen format, so this page applies 
 - [Refs](#refs)
 - [Actions](#actions)
 - [Waiting for the screen to settle](#waiting-for-the-screen-to-settle)
+- [Waiting for a condition](#waiting-for-a-condition)
 - [Change replies](#change-replies)
 - [Batches](#batches)
 
@@ -88,6 +89,7 @@ A ref (`e112`) names one element.
 | `open_url` | `url` | Opens a URL with the app that handles it: a web page in the default browser, an `x-apple.systempreferences:` link in System Settings |
 | `find_text` | `text` | Searches all of the window's text, including content that is off screen or cut from the list. The built-in agent's planner names this field `query` |
 | `click_at` | `x`, `y` | Clicks a global screen point. Meant for after a screenshot, when the element isn't listed |
+| `wait` | `text?`, `gone?`, `ref?`, `state?`, `timeout?` | Waits until `text` shows, or until the element `ref` is listed (with `state`: is `enabled`, `checked` or `selected`). `gone: true` waits for the opposite. `timeout` is in seconds: default 30, at most 120. See [waiting for a condition](#waiting-for-a-condition) |
 
 Some behavior applies to all actions:
 
@@ -114,6 +116,32 @@ the overlay.
 
 The actions that wait like this are `press`, `open`, `menu`, `open_app`, `open_url`, `click_at`,
 `click_visual`, `return`, and any key combination with a modifier.
+
+## Waiting for a condition
+
+Exports, downloads, installs and slow pages take longer than 3 s. Instead of observing
+again and again, or sleeping, send a `wait`:
+
+```json
+{"action":"wait","text":"Export complete"}
+```
+
+- It returns as soon as the condition holds. `text` is matched like the built-in agent's
+  finish check: case, width and digit grouping don't matter, and numbers and latin
+  words match as whole tokens. It is looked for in the window title and in every
+  element's label and value, controls and fields included.
+- It only reads: every read is quiet, and nothing is raised or clicked. It reads about
+  every 100 ms at first and backs off to every 500 ms.
+- The app or window may be missing at first, for example while it starts: `wait` keeps
+  reading until it is up. An app that is not running counts as `gone`. A locked screen or
+  missing permission ends the wait at once.
+- The reply is a normal [change reply](#change-replies), with `met` and `waited_ms` in
+  the result. When nothing changed it says `did not change while waiting`.
+- When the timeout runs out, `met` is `false` and a note says that the steps before the
+  wait did run, so they aren't done twice. In a batch, the steps after an unmet wait
+  don't run.
+- For the built-in agent, a wait that is met is never proof that the goal is achieved,
+  and one that runs out is reported to the planner instead of failing the run.
 
 ## Change replies
 
@@ -150,7 +178,7 @@ An `act` call can carry more steps in `then`, run in order:
   the next step, so keys reach a window that just opened.
 - A run of presses (typing a number on a keypad) goes straight on without waiting.
 - A later step whose element has gone fails with `unknown ref` instead of hitting
-  something else. The batch stops at the first error.
+  something else. The batch stops at the first error, or at a `wait` that is not met.
 - The reply lists every step's result, then the screen once.
 
 The built-in agent batches too, with stricter rules about what may follow a change. See

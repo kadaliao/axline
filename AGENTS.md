@@ -13,6 +13,9 @@ Notes for coding agents working on this repository. People should start with
   replies, batches), `agent.ts` (built-in agent), `policy.ts` (planner prompt, model
   tiers), `cache.ts`, `vision.ts`, `doctor.ts`, `version.ts`.
 - `core/bench/`: benchmarks against real apps. `scripts/`: release, install, docs check.
+- `tests/fixture/`: a one-file AppKit app whose controls log what happened to them.
+  `tests/e2e/`: the end-to-end suite that drives the helper against it (`cases.ts` holds
+  the tests and their expected failures).
 
 ## Commands
 
@@ -22,11 +25,14 @@ cd core && bun install
 bun test && bun run typecheck               # unit tests and types; no permissions needed
 bun src/cli.ts observe <app>                # try the helper on a real app
 bun bench/run.ts smoke <task ids>           # agent benchmark; drives real apps
+bun ../tests/e2e/run.ts                     # helper end-to-end tests against the fixture app
 bun ../scripts/check-docs.ts                # doc pairs, links and anchors
 ```
 
 Benchmarks and `observe` act on the real desktop. Don't run them unless the task calls
-for it.
+for it. The end-to-end suite also uses the desktop, but only its own fixture app: run it
+after helper changes, when you may use the desktop. A change that makes an expected
+failure pass removes its mark in `tests/e2e/cases.ts`.
 
 ## Rules
 

@@ -27,6 +27,12 @@ export const waits = {
   quietBrowser: 1200, // or this long in a browser, where page loads start late
   quietStep: 300,     // the same inside a batch, before the next step (browsers keep quietBrowser)
   max: 3000,
+  // The wait action (waitFor). Its polls start at waitPoll and back off to waitPollMax: what it waits for takes
+  // seconds, so being up to half a second late costs little, and a 2-minute wait stays near 250 reads, not 1200.
+  waitPoll: 100,
+  waitPollMax: 500,
+  waitDefault: 30_000,
+  waitMax: 120_000,
 };
 
 /**
@@ -60,6 +66,103 @@ export async function settle(read: (quiet: boolean) => Promise<Observation>,
   return prev;
 }
 
+// ---- Text matching (the wait action here, the agent's finish check in agent.ts) ----
+
+// Case, width, line breaks and digit grouping ("6,912", "6 912" vs "6912") don't matter (NFKC turns no-break spaces into
+// spaces), nor invisible format marks (Calculator writes "‎21" and "‎7‎+‎7").
+export const norm = (s: string) => s.normalize("NFKC").replace(/\p{Cf}/gu, "").toLowerCase().replace(/(\d)[,' ](?=\d{3}(?!\d))/g, "$1").replace(/\s+/g, " ").trim();
+export const textOf = (e: Element) => [e.label, e.value].filter(Boolean).join(" ");
+
+const alnum = /[a-z0-9]/;
+/**
+ * `want` in `text` as a whole token: a digit or latin letter may not continue it on either side, so "444" is not in
+ * "4440", "-444" or "444.5", and "port" not in "report". Chinese and Japanese have no word breaks and match anywhere.
+ * Both sides are norm()ed.
+ */
+export function has(text: string, want: string): boolean {
+  if (!want) return false;
+  const num0 = /^\d/.test(want), num1 = /\d$/.test(want);
+  for (let i = text.indexOf(want); i >= 0; i = text.indexOf(want, i + 1)) {
+    const b = text[i - 1] ?? "", bb = text[i - 2] ?? "", a = text[i + want.length] ?? "", aa = text[i + want.length + 1] ?? "";
+    if (alnum.test(want[0]) && alnum.test(b)) continue;
+    if (alnum.test(want.at(-1)!) && alnum.test(a)) continue;
+    if (num0 && ((b === "." && /\d/.test(bb)) || (/[-−]/.test(b) && !alnum.test(bb)))) continue;  // 1.444, -444
+    if (num1 && a === "." && /\d/.test(aa)) continue;                                             // 444.5
+    return true;
+  }
+  return false;
+}
+
+// ---- Waiting for a condition: wait{text?, gone?, ref?, state?, timeout?} ----
+
+/** What a wait waits for. timeout is in seconds: callers write 60 for a minute, and 60 ms would always time out. */
+export type WaitFor = { text?: string; gone?: boolean; ref?: string; state?: "enabled" | "checked" | "selected"; timeout?: number | string };
+export type Waited = { obs: Observation; met: boolean; waited_ms: number; stopped?: string };
+
+/** Why a wait can't run, if it can't. */
+export const badWait = (w: WaitFor) =>
+  !w.text?.trim() && !w.ref ? "wait needs text or ref" : w.state && !w.ref ? "wait needs a ref for state" : undefined;
+
+/**
+ * Whether the condition holds on this screen. text: in the window title or in any element's label or value. Unlike
+ * the finish check, controls and fields count: a wait proves nothing, and a "Done" button or a filled field coming up
+ * is a common thing to wait for. ref: that element is listed, with the state if one is given. gone: the opposite.
+ */
+export function holds(w: WaitFor, o: Observation): boolean {
+  // Nothing of an app that isn't running is on screen; any other unreadable screen says nothing either way.
+  if (o.error || !o.elements) return !!w.gone && !!o.error?.startsWith("app not running");
+  let on = true;
+  if (w.text) {
+    const t = norm(w.text);
+    on = has(norm(o.window ?? ""), t) || o.elements.some((e) => has(norm(textOf(e)), t));
+  }
+  if (w.ref && on) {
+    const e = o.elements.find((x) => x.ref === w.ref);
+    on = !!e && (!w.state || (w.state === "enabled" ? !e.state?.includes("disabled") : !!e.state?.includes(w.state)));
+  }
+  return w.gone ? !on : on;
+}
+// Errors that waiting won't fix (the helper says so in them): stop at once instead of polling them for minutes.
+const hopeless = (o: Observation) => !!o.error && /retrying won't help|permission is missing/i.test(o.error);
+
+/**
+ * Read until the condition holds, or for the timeout. read() must be quiet (no raising, no glow): a wait only
+ * looks. A read that fails (the app not running yet, no window yet) counts as "not yet", so a wait can start before
+ * the app or window it waits on is up.
+ */
+export async function waitFor(read: () => Promise<Observation>, w: WaitFor): Promise<Waited> {
+  const s = Number(w.timeout);
+  const limit = w.timeout === undefined || !Number.isFinite(s) ? waits.waitDefault : Math.min(Math.max(s * 1000, 0), waits.waitMax);
+  const t0 = performance.now();
+  let gap = waits.waitPoll;
+  for (;;) {
+    const obs = await read(), waited_ms = Math.round(performance.now() - t0);
+    if (holds(w, obs)) return { obs, met: true, waited_ms };
+    const left = limit - (performance.now() - t0);
+    if (hopeless(obs)) return { obs, met: false, waited_ms, stopped: obs.error };
+    if (left <= 0) return { obs, met: false, waited_ms };
+    await sleep(Math.min(gap, left));
+    gap = Math.min(gap * 1.5, waits.waitPollMax);
+  }
+}
+
+/** One step's entry in an act reply's results. met, waited_ms: a wait's; obs: a wait's last read (not sent). */
+export type StepResult = { ok?: boolean; error?: string; target?: string; via?: string; note?: string; met?: boolean; waited_ms?: number; obs?: Observation };
+/** A timed-out wait doesn't undo what ran before it: say so, so it isn't done twice. */
+export const NOT_MET = "not met in time. The steps before it did run: don't redo them. Check the screen, then wait longer or go on another way.";
+/**
+ * A wait step's result for an act reply; obs (its last read) is the screen to reply with. on: the screen the caller
+ * planned on. A ref that isn't on it is refused at once, like any action's: waiting would only run out the timeout.
+ */
+export async function runWait(read: () => Promise<Observation>, w: WaitFor,
+    on?: Observation): Promise<StepResult> {
+  const bad = badWait(w);
+  if (bad) return { error: bad };
+  if (w.ref && on?.elements && !on.error && !on.elements.some((e) => e.ref === w.ref)) return { error: "unknown ref" };
+  const r = await waitFor(read, w);
+  return { met: r.met, waited_ms: r.waited_ms, ...(r.met ? {} : { note: r.stopped ? "stopped: the screen can't be read (see below)." : NOT_MET }), obs: r.obs };
+}
+
 const CHANGERS = ["press", "open", "menu", "open_app", "open_url", "click_visual", "click_at"];
 /** Actions after which the screen is expected to change (so refs may be gone and the next step must wait). */
 export const changesUI = (a: { action: string; key?: string }) => CHANGERS.includes(a.action) ||
@@ -72,19 +175,22 @@ export const gapAfter = (a: { action: string }, res: { via?: string }) =>
   ["key", "click_at", "scroll"].includes(a.action) || res.via === "keyboard" || res.via === "click" ? 40 : 0;
 
 /**
- * Run a caller's batch (MCP act{..., then}) in order, stopping at the first error. Before the step after a
- * screen-changing one, wait for the screen to settle: keys must reach a window that just opened, and a ref that
- * went away must fail ("unknown ref") instead of hitting something else. Runs of presses (keypads) go straight on.
+ * Run a caller's batch (MCP act{..., then}) in order, stopping at the first error or at a wait that was not met
+ * (the steps after it count on its condition). Before the step after a screen-changing one, wait for the screen to
+ * settle: keys must reach a window that just opened, and a ref that went away must fail ("unknown ref") instead of
+ * hitting something else. Runs of presses (keypads) go straight on.
  * Returns the results and the shape of the last screen read (for the final settle's `before`).
  */
-export async function runSteps<S extends { action: string; key?: string }, R extends { error?: string; via?: string }>(steps: S[],
+export async function runSteps<S extends { action: string; key?: string },
+    R extends { error?: string; via?: string; met?: boolean; obs?: Observation }>(steps: S[],
     run: (s: S) => Promise<R>, wait: (before: string | undefined) => Promise<Observation>, screen?: string) {
   const results: R[] = [];
   for (const [k, s] of steps.entries()) {
     const r = await run(s);
     results.push(r);
+    if (r.obs) screen = shape(r.obs);  // a wait's last read: what the next step's change is measured against
     const next = steps[k + 1];
-    if (r.error || !next) break;
+    if (r.error || r.met === false || !next) break;
     if (changesUI(s) && !(s.action === "press" && next.action === "press")) screen = shape(await wait(screen));
     else { const gap = gapAfter(s, r); if (gap) await sleep(gap); }
   }
@@ -126,7 +232,8 @@ const NO_EFFECT = "did not change: the action probably had no effect. Don't repe
  * - "full": the whole screen (first sight, another window, a big change, or every FULL_AFTER+1 replies).
  * Readers are often small models, so each reply says in words which refs still hold.
  */
-export function describe(prev: Observation | undefined, cur: Observation, diffsInRow = 0): { kind: "same" | "diff" | "full"; text: string } {
+export function describe(prev: Observation | undefined, cur: Observation, diffsInRow = 0,
+    opts: { waited?: boolean } = {}): { kind: "same" | "diff" | "full"; text: string } {
   const full = (head: string) => ({ kind: "full" as const, text: `${head}${head ? "\n" : ""}${render(cur)}` });
   if (!prev || prev.error || !prev.elements || cur.error || !cur.elements) return full("");
   const c = changes(prev, cur);
@@ -138,8 +245,10 @@ export function describe(prev: Observation | undefined, cur: Observation, diffsI
   // Before the no-change test: a new window can look exactly like the old one ("Untitled", empty).
   if (c.other) return full(`changed: now in ${cur.app} | ${cur.window}${cur.window === prev.window && cur.app === prev.app ? " (another window)" : ""}. Use only the refs below.`);
   if (exact(prev) === exact(cur)) {
-    if (render(prev) === render(cur)) return { kind: "same", text: `${NO_EFFECT}\nThe screen is the same as in your last reply, and all its refs still hold.\n${renderHead(cur)}` };
-    return full(`${NO_EFFECT}\nThis app renumbered its elements: use only the refs below.`);
+    // After waits alone, "the action had no effect, don't repeat it" would be wrong: a wait has no effect to have.
+    const none = opts.waited ? "did not change while waiting." : NO_EFFECT;
+    if (render(prev) === render(cur)) return { kind: "same", text: `${none}\nThe screen is the same as in your last reply, and all its refs still hold.\n${renderHead(cur)}` };
+    return full(`${none}\nThis app renumbered its elements: use only the refs below.`);
   }
   const what = count(c) || "only the window line";
   if (bigChange(c, cur) || diffsInRow >= FULL_AFTER) return full(`changed: ${what}. Full screen below; refs that are not in it are gone.`);
@@ -152,3 +261,9 @@ export function describe(prev: Observation | undefined, cur: Observation, diffsI
   return { kind: "diff", text: `changed: ${what}. Only these lines changed (+ new, ~ changed, - gone: don't use it); ` +
     `every other ref from your last screen is unchanged and still valid.\n${renderHead(cur)}${lines.length ? `\n${lines.join("\n")}` : ""}` };
 }
+
+/** An act reply: each step's result (a wait's last read left out: the screen part shows it), then the screen. */
+export const actReply = (results: { obs?: Observation }[], batch: boolean, screen: string) => {
+  const rs = results.map(({ obs: _, ...r }) => r);
+  return `${batch ? `results: ${JSON.stringify(rs)}` : `result: ${JSON.stringify(rs[0])}`}\n\n${screen}`;
+};
