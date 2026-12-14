@@ -192,3 +192,55 @@ Checked on 2026-12-14 on this Mac, in scratch folders (`HOME`, `CLAUDE_CONFIG_DI
 - opencode runs one local server per open directory unless `pool` is `true`, which also
   needs a fixed `cwd`. Two axline servers on one desktop can send input at the same time;
   check whether `pool: true, cwd: "~"` is the better default.
+
+## Outcome (so far)
+
+Still `in progress`: two "Done when" checks need the desktop or the published repository.
+
+**Shipped.**
+
+- `axline setup [client]` (`core/src/setup.ts`) for `claude-code`, `codex`, `opencode`,
+  `cursor`, `claude-desktop` and `gemini`, as described under Plan, with `--yes` and
+  `--scope`. The command it writes comes from `self.ts`: `stablePath()` maps a Homebrew
+  Cellar path back to `opt/<formula>/bin/<name>` (for `bun` too). JSON and JSONC go
+  through jsonc-parser, but with insertions laid out by setup: jsonc-parser's own
+  formatting rewrote a neighbouring server that shared a line with the insertion point.
+  Codex's TOML is edited line by line and the result is parsed again (Bun's TOML parser)
+  and compared with the original, minus our entry, before anything is written; an
+  inline-table or dotted-key entry is refused with what to change by hand.
+- Old entries: one named `ocu` or `open-computer-use`, or running `ocu`, that resolves to
+  an axline binary (or bun with a checkout's `core/src/mcp.ts`) becomes the `axline` entry,
+  keeping its env; with an `axline` entry already there it is removed. One that runs
+  another program is left alone and listed: it may be meant for iFurySt's tool. For
+  Claude Code, old entries are listed with the `claude mcp remove` command, not removed.
+  `ocuWarning()` in `doctor` and `setup` warns when the `ocu` on `PATH` is not axline.
+- `axline guide` (`guide.ts`): a heading line, `instructions(hasVision)` and an 860
+  character setup and troubleshooting part; 4,252 characters without a vision key, 4,301
+  with one. The instructions moved to `instructions.ts` unchanged: the template literal is
+  byte for byte the same, and the instructions the server sends at initialize (captured
+  with `AXLINE_MAC_BIN=/bin/cat`) have the same SHA-256 before and after, with and without
+  a vision key.
+- `skills/axline/SKILL.md`. `npx skills@1.11.0 add <checkout> --skill axline -a claude-code
+  -a opencode -y`, run in a scratch project and with a scratch `HOME` (`-g`), found the
+  skill and installed it into `.agents/skills/axline` with a `.claude/skills` link.
+- 41 unit tests in `setup.test.ts`: comments kept, an `axline` entry pointing elsewhere,
+  unparsable files, second runs, backups, links, old names, the Claude Code commands, no
+  values in output.
+
+**Checked in scratch folders** (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_*`), with a
+compiled binary in a fake Homebrew layout and then from the checkout: `axline setup codex`,
+`opencode` and `claude-code` each wrote or ran what the table in `docs/mcp.md` says;
+`codex mcp list` (0.172.0), `opencode mcp list` (1.19.6, "connected") and `claude mcp list`
+(2.1.346, "Connected") showed the server; the second run of each changed nothing; going
+from the release path to the checkout replaced the path in all three. The clients started
+the server with `AXLINE_MAC_BIN=/bin/cat`, so no helper ran. Cursor, Claude Desktop and
+Gemini CLI were checked only by the files setup wrote.
+
+**What remains.**
+
+- An agent with the skill and the MCP server completes the Calculator task from the
+  README. Needs the desktop.
+- `npx skills add kadaliao/axline --skill axline` from GitHub works once this is pushed;
+  only the local path was tried.
+- opencode 2.x: not installed here, so `mcp.servers` was checked only against 2.5.1's
+  source, and Code Mode (the `codemode` note) and `pool` are untried. Setup sets neither.
