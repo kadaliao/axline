@@ -63,7 +63,7 @@ ocu 是让调用方花最少轮数和 token 的 macOS 操作层，外加一个�
 | 08 | [Homebrew 和 Intel 构建](plans/08-distribution.md) | P1 | 02 | 计划中 |
 | 09 | [逐个操作的结果和错误码](plans/09-delivery-and-errors.md) | P2 | 04, 03 | 计划中 |
 | 10 | [右键菜单、弹出框、菜单栏图标、多窗口](plans/10-surfaces-and-windows.md) | P2 | 04 | 计划中 |
-| 11 | [等待某个条件](plans/11-waits.md) | P2 | (04) | 进行中 |
+| 11 | [等待某个条件](plans/11-waits.md) | P2 | (04) | 已完成 |
 | 12 | [Trace 记录](plans/12-traces.md) | P2 | 07 | 计划中 |
 | 13 | [在 shell 里使用 ocu](plans/13-cli-sessions.md) | P3 | 09 | 计划中 |
 

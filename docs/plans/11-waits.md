@@ -1,6 +1,6 @@
 # 11. Waiting for a condition
 
-- **Status:** in progress
+- **Status:** done (65d22e4)
 - **Priority:** P2
 - **Depends on:** (04) for the fixture test, now done; the rest needs nothing
 - **Size:** one session (short)
@@ -64,10 +64,11 @@ a full screen each time, or give up early.
   that stays up a few seconds) passes with one `wait` instead of repeated observes.
 - The unit tests cover the cases above.
 
-## Outcome (so far)
+## Outcome
 
-Shipped on branch `plan-11-waits`, not yet released; the plan stays `in progress` until
-the bench run under "Remaining" is done.
+Shipped on branch `plan-11-waits` (not yet released), with plan 04 merged in for the
+fixture tests. Both "Done when" items are met: the bench task below passes with one
+`wait`, and the unit tests cover the cases.
 
 **The action.** `wait{text?, gone?, ref?, state?, timeout?}`, in `core/src/screen.ts`
 (`holds`, `waitFor`, `runWait`), used by the MCP server and the built-in agent.
@@ -139,21 +140,40 @@ cancels an export that is still running.
   10.2 s building; the met waits took 2.5 to 2.6 s each, the timeout 0.57 s.
 - The full suite, run once: 77 checks, 62 passed, 2 failed, 13 expected failures, 58.7 s.
   The wait cases passed again. The two failures were tests that the user's input
-  overlapped: `type: the focused text field, no ref` (the pointer moved during a
-  147 ms accessibility action) and `key: return submits a text field` (87 user input
-  events during the test; the fixture never got the return). Neither touches the new
-  controls, and both passed in plan 04's runs; but the return may have reached another
-  app, so the suite was not run again. Run it once more on an idle Mac to confirm.
+  overlapped (`type: the focused text field, no ref`, and `key: return submits a text
+  field` with 87 user input events during it). Run again at `ab42662` with nobody using
+  the Mac: 78 checks, 65 passed, 0 failed, 13 expected failures, 0 unexpected passes, in
+  64.7 s. The failures came from the user's input, not from the code.
 
-**Remaining:**
+**Bench** (`finder-wait-file`, `bun bench/run.ts <label> finder-wait-file`, cache off,
+DeepSeek `deepseek-chat` with the Jev judge, MacBook Pro M1 Max, macOS 26.7,
+2026-12-14). A file appears in a Finder folder about 6.5 s into the task; the goal is to
+open it once it is there. The same task against 0.7.1 (`e751cd0`, no `wait`), in a
+temporary worktree with only the task added, the same helper binary, the same day,
+runs alternating:
 
-1. Run the bench task `finder-wait-file` (`core/bench/tasks.ts`, marked not yet run). It
-   drives the real Finder and spends model credits, so it needs the user's go-ahead: a
-   file appears in a Finder folder about 6.5 s into the task, and the goal is to open it
-   once it is there. Run it with `bun bench/run.ts smoke finder-wait-file` on this branch
-   and on `master` the same day, two runs or more each, and record pass rate, planner
-   calls and time here. Done when it passes with one `wait` instead of repeated
-   observes. Check that `.txt` opens in TextEdit on the bench Mac (the verify step asks
-   TextEdit).
+| Run | Passed | Planner calls | Seconds | What the planner did |
+| --- | --- | --- | --- | --- |
+| this branch, 1 | yes | 5 | 14.7 | `open_app Finder`, `wait` for the file (met after 5.2 s), `open`, `read_visual` to check, `done` |
+| this branch, 2 | yes | 3 | 9.2 | `wait` (met after 6.6 s), `open`, `done` |
+| this branch, 3 | yes | 3 | 9.2 | `wait` (met after 6.6 s), `open`, `done` |
+| 0.7.1, 1 | yes | 8 | 15.4 | `find_text` twice (a third skipped as a repeat), `note`, `read_visual`, `open`, `key cmd+o`, `done` |
+| 0.7.1, 2 | yes | 9 | 12.6 | `note`, `read_visual` (a repeat skipped), `find_text` (a repeat skipped), `read_visual`, `open`, `read_visual`, `done` |
 
-Then set the status to `done (<version or commit>)` and update both roadmap rows.
+With `wait`: 3/3, 3.7 planner calls and 11.0 s per run, one `wait` each time. Without
+it: 2/2, 8.5 calls and 14.0 s, polling with `find_text` and screenshots for the vision
+model (1 and 3 `read_visual` calls). Most of the time with `wait` is the file's own
+6.5 s delay. Each `wait` came in a reply of its own, never batched after another step.
+No prompt change was needed.
+
+The task needed two fixes before it measured anything (`65d22e4`). Its setup put the
+whole `&&` list in the background, which kept `run.ts`'s output pipe open, so setup
+blocked 8 s and the file was there before the task began (a first run took 4.0 s with no
+wait; it is not counted). And Finder refuses `close every window whose name is …`
+(-10010), so the cleanup now closes its window in a loop. TextEdit keeps an invisible
+window object after its document is closed; System Events lists no window, so nothing
+is left on screen.
+
+Not in `docs/benchmarks.md`: that page has release results and the agent-desktop
+comparison, and one task on a branch fits neither. The numbers go there with the next
+release run.

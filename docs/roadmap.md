@@ -76,7 +76,7 @@ In implementation order.
 | 08 | [Homebrew and Intel builds](plans/08-distribution.md) | P1 | 02 | planned |
 | 09 | [Per-action results and error codes](plans/09-delivery-and-errors.md) | P2 | 04, 03 | planned |
 | 10 | [Context menus, popovers, menu bar extras, windows](plans/10-surfaces-and-windows.md) | P2 | 04 | planned |
-| 11 | [Waiting for a condition](plans/11-waits.md) | P2 | (04) | in progress |
+| 11 | [Waiting for a condition](plans/11-waits.md) | P2 | (04) | done |
 | 12 | [Trace recording](plans/12-traces.md) | P2 | 07 | planned |
 | 13 | [Using ocu from the shell](plans/13-cli-sessions.md) | P3 | 09 | planned |
 
