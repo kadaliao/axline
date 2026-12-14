@@ -11,7 +11,7 @@ import type { Step } from "./policy.ts";
 
 // Never touch the user's cache; short waits so the suite runs in a few seconds.
 const dir = mkdtempSync(join(tmpdir(), "axline-test-"));
-process.env.OCU_CACHE_FILE = join(dir, "actions.json");
+process.env.AXLINE_CACHE_FILE = join(dir, "actions.json");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 beforeEach(() => { Object.assign(waits, { poll: 10, quiet: 80, quietBrowser: 80, quietStep: 80, max: 600 }); timing.turnGap = 0; });
 
@@ -485,7 +485,7 @@ describe("action cache", () => {
     const first = planner([press("e1"), { action: "type", text: "hello" }, { action: "done", summary: "note: hello", expect: "hello" }]);
     const r1 = await runTask('new note "hello"', { driver: notes(), decide: first.decide });
     expect(r1.ok).toBe(true);
-    const db = JSON.parse(readFileSync(process.env.OCU_CACHE_FILE!, "utf8"));
+    const db = JSON.parse(readFileSync(process.env.AXLINE_CACHE_FILE!, "utf8"));
     const entry = db['[备忘录] new note {0}'];
     expect(entry.steps).toEqual([{ step: { action: "press" }, target: "Button 新建备忘录", nth: 0 }, { step: { action: "type", text: "{0}" } }]);
     expect(entry.done).toEqual({ expect: ["{0}"] });  // the expect is the goal's own text: kept
@@ -497,14 +497,14 @@ describe("action cache", () => {
     expect(r2.summary).toContain('"world" now on screen');  // nothing carried over from the old run's summary
     expect(f.el("e10")?.label).toBe("world");
     expect(r2.steps.every((s) => s.tier === "cache")).toBe(true);
-    expect(JSON.parse(readFileSync(process.env.OCU_CACHE_FILE!, "utf8"))['[备忘录] new note {0}'].hits).toBe(1);
+    expect(JSON.parse(readFileSync(process.env.AXLINE_CACHE_FILE!, "utf8"))['[备忘录] new note {0}'].hits).toBe(1);
   });
 
   test("a result read off the screen is never replayed: the planner checks after the keys", async () => {
     const f1 = calculator();
     const first = planner([...keyRefs(f1, ["3", "7", "乘", "1", "2", "等于"]), { action: "done", summary: "37 × 12 = 444", expect: "444" }]);
     expect((await runTask("算 37 乘以 12", { driver: f1, decide: first.decide })).ok).toBe(true);
-    expect(JSON.parse(readFileSync(process.env.OCU_CACHE_FILE!, "utf8"))["[计算器] 算 {0} 乘以 {1}"].done).toBeUndefined();
+    expect(JSON.parse(readFileSync(process.env.AXLINE_CACHE_FILE!, "utf8"))["[计算器] 算 {0} 乘以 {1}"].done).toBeUndefined();
     // The reviewer's case: 37 x 120 shows 4,440, which contains "444"; it must not finish as "37 × 120 = 444".
     const f120 = calculator();
     const check = planner([{ action: "done", summary: "37 × 120 = 4440" }]);
@@ -524,7 +524,7 @@ describe("action cache", () => {
     // Recorded as "Button 清除": the planner pressed it on the screen after the first key.
     const first = planner([press("e2")], [press("e20"), press("e5"), press("e3"), press("e21"), { action: "done", summary: "42", expect: "42" }]);
     expect(await runTask("clear test", { driver: f1, decide: first.decide })).toMatchObject({ ok: true, turns: 2 });
-    expect(JSON.stringify(JSON.parse(readFileSync(process.env.OCU_CACHE_FILE!, "utf8"))["[计算器] clear test"].steps)).toContain("Button 清除");
+    expect(JSON.stringify(JSON.parse(readFileSync(process.env.AXLINE_CACHE_FILE!, "utf8"))["[计算器] clear test"].steps)).toContain("Button 清除");
     const f2 = calculator("0", true);
     const r = await runTask("clear test", { driver: f2, decide: planner([{ action: "done", summary: "42" }]).decide });
     expect(r).toMatchObject({ ok: true, turns: 1 });
@@ -562,9 +562,9 @@ describe("loop guards", () => {
 describe("decide", () => {
   // Planner and Jev judge behind a fake fetch; nothing leaves the machine.
   async function withFetch(planReply: string, jev: "hang" | number, f: (calls: { planner: number; jevAborted: boolean }) => Promise<void>) {
-    const saved = { fetch: globalThis.fetch, key: process.env.TYPESAFE_API_KEY, jev: process.env.OCU_JEV };
+    const saved = { fetch: globalThis.fetch, key: process.env.TYPESAFE_API_KEY, jev: process.env.AXLINE_JEV, oldJev: process.env.OCU_JEV };
     const calls = { planner: 0, jevAborted: false };
-    process.env.TYPESAFE_API_KEY = "test"; delete process.env.OCU_JEV;
+    process.env.TYPESAFE_API_KEY = "test"; delete process.env.AXLINE_JEV; delete process.env.OCU_JEV;  // Jev on, under either name
     globalThis.fetch = (async (url: string, init: RequestInit) => {
       if (String(url).includes("/systemone")) {
         if (jev !== "hang") return Response.json({ answers: { done: { noul: jev } } });
@@ -576,7 +576,8 @@ describe("decide", () => {
     try { await f(calls); } finally {
       globalThis.fetch = saved.fetch;
       if (saved.key === undefined) delete process.env.TYPESAFE_API_KEY; else process.env.TYPESAFE_API_KEY = saved.key;
-      if (saved.jev !== undefined) process.env.OCU_JEV = saved.jev;
+      if (saved.jev !== undefined) process.env.AXLINE_JEV = saved.jev;
+      if (saved.oldJev !== undefined) process.env.OCU_JEV = saved.oldJev;
     }
   }
   const screen: Observation = { app: "x", window: "w", elements: [el("e1", "Button", "Go")] };

@@ -1,7 +1,7 @@
 // axline-mac: macOS driver for axline. Line-delimited JSON over stdio.
 // Requests: {"id":1,"cmd":"observe"} | {"id":2,"cmd":"act","action":"press","ref":"e3"} | ...
 // Also draws an overlay: a virtual cursor that flies along a curve to the target,
-// a click ripple, and a glow around the target window / element. Disable with OCU_OVERLAY=0.
+// a click ripple, and a glow around the target window / element. Disable with AXLINE_OVERLAY=0.
 import AppKit
 import ApplicationServices
 import ImageIO
@@ -1013,9 +1013,15 @@ final class OverlayView: NSView {
   }
 }
 
+/// AXLINE_<name>, else OCU_<name>, its name up to 0.7, so old setups keep working (as core/src/env.ts does).
+func setting(_ name: String) -> String? {
+  let env = ProcessInfo.processInfo.environment
+  return env["AXLINE_" + name] ?? env["OCU_" + name]
+}
+
 final class Overlay {
   static let shared = Overlay()
-  let enabled = ProcessInfo.processInfo.environment["OCU_OVERLAY"] != "0"
+  let enabled = setting("OVERLAY") != "0"
   var window: NSWindow!
   var view: OverlayView!
   var primaryHeight: CGFloat = 0

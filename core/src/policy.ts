@@ -1,6 +1,7 @@
 // Tiered decision: fast path first (Jev endpoint or local rules), LLM planner as fallback.
 import type { Action, Observation } from "./driver.ts";
 import { render } from "./driver.ts";
+import { setting } from "./env.ts";
 import type { WaitFor } from "./screen.ts";
 
 /** done.expect: text that shows up on screen once the goal is achieved (any of them, for a list). */
@@ -70,16 +71,17 @@ Prefer the menu action over guessing keyboard shortcuts. If an action had no vis
 
 // Tier 1: optional fast decision model (e.g. a Jev server). Expected to return {step, confidence}.
 async function fastPath(goal: string, history: string[], obs: Observation, signal?: AbortSignal): Promise<Step[] | null> {
-  if (env.TYPESAFE_API_KEY && env.OCU_JEV !== "0" && env.OCU_JEV_PRESS === "1") return jev(goal, history, obs, signal);
-  if (env.OCU_FAST_MODEL) return fastModel(goal, obs).then((s) => (s ? [s] : null));
-  if (!env.OCU_FAST_URL) return null;
+  if (env.TYPESAFE_API_KEY && setting("AXLINE_JEV") !== "0" && setting("AXLINE_JEV_PRESS") === "1") return jev(goal, history, obs, signal);
+  if (setting("AXLINE_FAST_MODEL")) return fastModel(goal, obs).then((s) => (s ? [s] : null));
+  const fastUrl = setting("AXLINE_FAST_URL");
+  if (!fastUrl) return null;
   try {
-    const r = await fetch(env.OCU_FAST_URL, {
+    const r = await fetch(fastUrl, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ goal, observation: obs }), signal: AbortSignal.timeout(1500),
     });
     const { step, confidence } = (await r.json()) as { step: Step; confidence: number };
-    return confidence >= Number(env.OCU_FAST_MIN_CONF ?? 0.8) ? [step] : null;
+    return confidence >= Number(setting("AXLINE_FAST_MIN_CONF") ?? 0.8) ? [step] : null;
   } catch { return null; }
 }
 
@@ -87,7 +89,7 @@ async function fastPath(goal: string, history: string[], obs: Observation, signa
 // One request carries several questions ("1st press", "2nd press", ...) so a sequence like calculator
 // keys comes back in one round trip. "other" means typing / opening apps / finishing: planner's job.
 const PRESSABLE = new Set(["Button", "MenuItem", "MenuButton", "Link", "Tab", "CheckBox", "RadioButton", "PopUpButton", "Cell", "Row"]);
-const JEV_SEQ = Number(env.OCU_JEV_SEQ ?? 2); // answers past the 2nd press get unreliable
+const JEV_SEQ = Number(setting("AXLINE_JEV_SEQ") ?? 2); // answers past the 2nd press get unreliable
 async function jev(goal: string, history: string[], obs: Observation, signal?: AbortSignal): Promise<Step[] | null> {
   const opts = obs.elements.filter((e) => PRESSABLE.has(e.role) && e.label).slice(0, 60);
   if (!opts.length) return null;
@@ -99,17 +101,17 @@ async function jev(goal: string, history: string[], obs: Observation, signal?: A
     instructions: `Assuming the earlier presses in this sequence succeed and the screen does not change, which element is the ${ord[k]} one to press from now to progress toward the goal? Pick 'other' if at that point typing, opening an app, anything else is needed, or the goal is already done.` };
   try {
     const r = await fetch(`${env.TYPESAFE_BASE_URL ?? "https://api.typesafe.ai"}/v1/systemone`, {
-      method: "POST", signal: AbortSignal.any([AbortSignal.timeout(Number(env.OCU_FAST_TIMEOUT_MS ?? 3000)), ...(signal ? [signal] : [])]),
+      method: "POST", signal: AbortSignal.any([AbortSignal.timeout(Number(setting("AXLINE_FAST_TIMEOUT_MS") ?? 3000)), ...(signal ? [signal] : [])]),
       headers: { "content-type": "application/json", authorization: `Bearer ${env.TYPESAFE_API_KEY}` },
       body: JSON.stringify({
-        model: env.OCU_JEV_MODEL ?? "jev-latest",
+        model: setting("AXLINE_JEV_MODEL") ?? "jev-latest",
         state: `goal: ${goal}\nhistory:\n${history.slice(-5).join("\n") || "(none)"}\nscreen:\n${render(obs)}`,
         questions,
       }),
     });
     if (!r.ok) return null;
     const answers = ((await r.json()) as any).answers as Record<string, { choice: string; confidence: number }>;
-    const min = Number(env.OCU_FAST_MIN_CONF ?? 0.8);
+    const min = Number(setting("AXLINE_FAST_MIN_CONF") ?? 0.8);
     const seq: Step[] = [];
     for (let k = 0; k < JEV_SEQ; k++) {
       const a = answers[`p${k}`];
@@ -123,11 +125,11 @@ async function jev(goal: string, history: string[], obs: Observation, signal?: A
 // Tier 1b: a fast chat model behind an OpenAI-compatible API (e.g. jev@latest on aihubmix).
 async function fastModel(goal: string, obs: Observation): Promise<Step | null> {
   try {
-    const base = env.OCU_FAST_BASE_URL ?? "https://aihubmix.com/v1";
+    const base = setting("AXLINE_FAST_BASE_URL") ?? "https://aihubmix.com/v1";
     const r = await fetch(`${base}/chat/completions`, {
-      method: "POST", signal: AbortSignal.timeout(Number(env.OCU_FAST_TIMEOUT_MS ?? 3000)),
-      headers: { "content-type": "application/json", authorization: `Bearer ${env.OCU_FAST_API_KEY ?? env.AIHUBMIX_API_KEY}` },
-      body: JSON.stringify({ model: env.OCU_FAST_MODEL, temperature: 0, messages: [
+      method: "POST", signal: AbortSignal.timeout(Number(setting("AXLINE_FAST_TIMEOUT_MS") ?? 3000)),
+      headers: { "content-type": "application/json", authorization: `Bearer ${setting("AXLINE_FAST_API_KEY") ?? env.AIHUBMIX_API_KEY}` },
+      body: JSON.stringify({ model: setting("AXLINE_FAST_MODEL"), temperature: 0, messages: [
         { role: "system", content: SYSTEM + '\nIf unsure, reply {"action":"defer"}.' },
         { role: "user", content: `goal: ${goal}\n\nscreen:\n${render(obs)}` }] }),
     });
@@ -156,11 +158,11 @@ export function parseSteps(text: string): Step[] {
 
 // Tier 2: any OpenAI-compatible chat model (DeepSeek by default).
 async function planner(messages: Msg[], signal?: AbortSignal): Promise<Step[]> {
-  const base = env.OCU_BASE_URL ?? "https://api.deepseek.com";
+  const base = setting("AXLINE_BASE_URL") ?? "https://api.deepseek.com";
   const r = await fetch(`${base}/chat/completions`, {
     method: "POST", signal,
-    headers: { "content-type": "application/json", authorization: `Bearer ${env.OCU_API_KEY ?? env.DEEPSEEK_API_KEY}` },
-    body: JSON.stringify({ model: env.OCU_MODEL ?? "deepseek-chat", messages, temperature: 0 }),
+    headers: { "content-type": "application/json", authorization: `Bearer ${setting("AXLINE_API_KEY") ?? env.DEEPSEEK_API_KEY}` },
+    body: JSON.stringify({ model: setting("AXLINE_MODEL") ?? "deepseek-chat", messages, temperature: 0 }),
   });
   if (!r.ok) throw new Error(`planner ${r.status}: ${await r.text()}`);
   const data = (await r.json()) as any;
@@ -172,13 +174,13 @@ async function planner(messages: Msg[], signal?: AbortSignal): Promise<Step[]> {
 
 /** Jev as a fast yes/no judge: probability that the goal is already achieved on this screen. */
 async function jevDone(goal: string, history: string[], obs: Observation, signal: AbortSignal): Promise<number> {
-  if (!env.TYPESAFE_API_KEY || env.OCU_JEV === "0") return 0;
+  if (!env.TYPESAFE_API_KEY || setting("AXLINE_JEV") === "0") return 0;
   try {
     const r = await fetch(`${env.TYPESAFE_BASE_URL ?? "https://api.typesafe.ai"}/v1/systemone`, {
-      method: "POST", signal: AbortSignal.any([AbortSignal.timeout(Number(env.OCU_FAST_TIMEOUT_MS ?? 3000)), signal]),
+      method: "POST", signal: AbortSignal.any([AbortSignal.timeout(Number(setting("AXLINE_FAST_TIMEOUT_MS") ?? 3000)), signal]),
       headers: { "content-type": "application/json", authorization: `Bearer ${env.TYPESAFE_API_KEY}` },
       body: JSON.stringify({
-        model: env.OCU_JEV_MODEL ?? "jev-latest",
+        model: setting("AXLINE_JEV_MODEL") ?? "jev-latest",
         state: `goal: ${goal}\nactions so far:\n${history.slice(-6).join("\n") || "(none)"}\nscreen now:\n${render(obs)}`,
         questions: { done: { type: "noul", instructions: "Does the current screen show that the goal has been fully achieved (nothing left to do)?" } },
       }),
@@ -189,14 +191,14 @@ async function jevDone(goal: string, history: string[], obs: Observation, signal
 }
 
 // Each turn the planner and the Jev judges start together.
-// - Jev press mode (OCU_JEV_PRESS=1): a confident Jev press wins unless the planner lands within a short grace.
+// - Jev press mode (AXLINE_JEV_PRESS=1): a confident Jev press wins unless the planner lands within a short grace.
 // - Jev done check: if Jev is confident the goal is met and the planner wants to keep acting (without finishing in
 //   this batch), ask the planner once more with that hint, so it wraps up instead of wandering.
 //   The judge runs alongside the planner; once the planner has answered it gets only DONE_WAIT_MS more,
 //   so a slow judge can't add seconds to every turn.
-const GRACE_MS = Number(env.OCU_PLANNER_GRACE_MS ?? 400);
-const DONE_MIN = Number(env.OCU_JEV_DONE_MIN ?? 0.9);
-const DONE_WAIT_MS = Number(env.OCU_JEV_DONE_WAIT_MS ?? 300);
+const GRACE_MS = Number(setting("AXLINE_PLANNER_GRACE_MS") ?? 400);
+const DONE_MIN = Number(setting("AXLINE_JEV_DONE_MIN") ?? 0.9);
+const DONE_WAIT_MS = Number(setting("AXLINE_JEV_DONE_WAIT_MS") ?? 300);
 export async function decide(goal: string, history: string[], obs: Observation): Promise<{ steps: Step[]; tier: string }> {
   const user = `goal: ${goal}\nhistory:\n${history.join("\n") || "(none)"}\n\nscreen:\n${render(obs)}`;
   const msgs: Msg[] = [{ role: "system", content: SYSTEM }, { role: "user", content: user }];

@@ -15,13 +15,14 @@ import { createInterface } from "node:readline";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cases, type Case, type Expect } from "./cases.ts";
+import { setting } from "../../core/src/env.ts";
 
 const root = resolve(import.meta.dir, "../..");
 const build = join(root, "tests/.build");
 const runDir = join(build, "run");
 const appDir = join(build, "AxlineFixture.app");
 const fixtureBin = join(appDir, "Contents/MacOS/AxlineFixture");
-const helperBin = process.env.OCU_MAC_BIN ?? join(root, "mac/.build/release/axline-mac");
+const helperBin = setting("AXLINE_MAC_BIN") ?? join(root, "mac/.build/release/axline-mac");
 const logPath = join(runDir, "events.log");
 export const FIXTURE = "dev.axline.fixture";
 
@@ -152,8 +153,8 @@ export class T {
    * Same helper binary and overlay setting as the runner's; closed when the test ends. Its refs are its own.
    */
   async core() {
-    process.env.OCU_MAC_BIN = helperBin;  // read once, when driver.ts first loads
-    if (!overlay) process.env.OCU_OVERLAY = "0";
+    process.env.AXLINE_MAC_BIN = helperBin;  // read once, when driver.ts first loads
+    if (!overlay) process.env.AXLINE_OVERLAY = "0";
     const { MacDriver } = await import("../../core/src/driver.ts");
     const d = new MacDriver();
     this.drivers.push(d);
@@ -294,7 +295,7 @@ async function main() {
 
   // Build. swift build is incremental (about a second when nothing changed); the fixture only when stale.
   process.stdout.write("building helper… ");
-  if (!process.env.OCU_MAC_BIN) sh("swift", ["build", "-c", "release"], join(root, "mac"));
+  if (!setting("AXLINE_MAC_BIN")) sh("swift", ["build", "-c", "release"], join(root, "mac"));
   const src = join(root, "tests/fixture/Fixture.swift"), plist = join(root, "tests/fixture/Info.plist");
   process.stdout.write("fixture… ");
   if (newer(fixtureBin, src, plist)) {
@@ -310,7 +311,7 @@ async function main() {
   writeFileSync(logPath, "");
 
   // Overlay off by default: it draws over every screen, and the test reads nothing from it.
-  const helper = new Lines("axline-mac", helperBin, { TMPDIR: runDir + "/", ...(overlay ? {} : { OCU_OVERLAY: "0" }) });
+  const helper = new Lines("axline-mac", helperBin, { TMPDIR: runDir + "/", ...(overlay ? {} : { AXLINE_OVERLAY: "0" }) });
   const trust = await helper.call({ cmd: "trust" });
   if (!trust.trusted) {
     console.error("Accessibility is not granted to the app this runs in (the terminal). Grant it in System Settings >\n" +

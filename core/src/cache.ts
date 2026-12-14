@@ -3,15 +3,28 @@
 // Element refs change between runs, so steps store the element's "Role label" and are resolved again on replay.
 // A run that ended with done{expect} keeps the expect when it is made of goal parameters only (see fromGoal): a replay
 // that brings that text on screen finishes without asking the planner.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
+import { setting } from "./env.ts";
 import type { Observation } from "./driver.ts";
 import type { Expect } from "./policy.ts";
 
 const env = process.env;
-const file = () => env.OCU_CACHE_FILE ?? join(homedir(), ".cache", "ocu", "actions.json");
-export const cacheEnabled = () => env.OCU_CACHE !== "0";
+/**
+ * The cache file: AXLINE_CACHE_FILE, or ~/.cache/axline/actions.json. Up to 0.7 the folder was ~/.cache/ocu; when the
+ * new one doesn't exist yet and the old one does, the old folder is moved over (once: afterwards the new one exists),
+ * so recorded runs keep replaying after the rename. If the move fails, the cache starts empty and the old folder stays.
+ */
+export function cacheFile(home = homedir(), vars: Record<string, string | undefined> = env): string {
+  const set = setting("AXLINE_CACHE_FILE", vars);
+  if (set) return set;
+  const dir = join(home, ".cache", "axline"), old = join(home, ".cache", "ocu");
+  if (!existsSync(dir) && existsSync(old)) try { renameSync(old, dir); } catch {}
+  return join(dir, "actions.json");
+}
+const file = () => cacheFile();
+export const cacheEnabled = () => setting("AXLINE_CACHE") !== "0";
 
 export type CachedStep = { step: Record<string, any>; target?: string; nth?: number; spell?: number; prefix?: string };
 export type CachedDone = { expect: Expect };

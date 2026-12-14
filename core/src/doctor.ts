@@ -1,6 +1,7 @@
 // `axline doctor`: check permissions and which model endpoints actually answer, then suggest a working setup.
 // Key values are never printed, only the variable names.
 import { existsSync } from "node:fs";
+import { setting } from "./env.ts";
 import { BIN, MacDriver } from "./driver.ts";
 import { versionLine } from "./version.ts";
 
@@ -44,25 +45,25 @@ export async function doctor() {
   d.close();
 
   console.log("planner (required)");
-  const pBase = env.OCU_BASE_URL ?? "https://api.deepseek.com", pModel = env.OCU_MODEL ?? "deepseek-chat";
-  const p = await chat(pBase, env.OCU_API_KEY ?? env.DEEPSEEK_API_KEY, pModel, 20);
-  p.ok ? ok(`${pModel} @ ${pBase} (${p.ms}ms)`) : bad(`${pModel} @ ${pBase}: ${p.why} - set OCU_BASE_URL / OCU_API_KEY / OCU_MODEL (any OpenAI-compatible chat model)`);
+  const pBase = setting("AXLINE_BASE_URL") ?? "https://api.deepseek.com", pModel = setting("AXLINE_MODEL") ?? "deepseek-chat";
+  const p = await chat(pBase, setting("AXLINE_API_KEY") ?? env.DEEPSEEK_API_KEY, pModel, 20);
+  p.ok ? ok(`${pModel} @ ${pBase} (${p.ms}ms)`) : bad(`${pModel} @ ${pBase}: ${p.why} - set AXLINE_BASE_URL / AXLINE_API_KEY / AXLINE_MODEL (any OpenAI-compatible chat model)`);
 
   console.log("fast judge (optional)");
-  if (!env.TYPESAFE_API_KEY || env.OCU_JEV === "0") console.log("  - Jev off (set TYPESAFE_API_KEY to enable)");
+  if (!env.TYPESAFE_API_KEY || setting("AXLINE_JEV") === "0") console.log("  - Jev off (set TYPESAFE_API_KEY to enable)");
   else {
     const t = performance.now();
     const r = await fetch(`${env.TYPESAFE_BASE_URL ?? "https://api.typesafe.ai"}/v1/systemone`, {
       method: "POST", signal: AbortSignal.timeout(10000),
       headers: { "content-type": "application/json", authorization: `Bearer ${env.TYPESAFE_API_KEY}` },
-      body: JSON.stringify({ model: env.OCU_JEV_MODEL ?? "jev-latest", state: "screen: a button labeled OK", questions: { q: { type: "noul", instructions: "Is there a button?" } } }),
+      body: JSON.stringify({ model: setting("AXLINE_JEV_MODEL") ?? "jev-latest", state: "screen: a button labeled OK", questions: { q: { type: "noul", instructions: "Is there a button?" } } }),
     }).catch((e) => ({ ok: false, status: String(e) }) as any);
     r.ok ? ok(`Jev (${Math.round(performance.now() - t)}ms)`) : bad(`Jev: ${r.status}`);
   }
 
   console.log("vision fallback (optional)");
   const candidates = [
-    { name: "configured", base: env.OCU_VISION_BASE_URL, key: env.OCU_VISION_API_KEY, model: env.OCU_VISION_MODEL },
+    { name: "configured", base: setting("AXLINE_VISION_BASE_URL"), key: setting("AXLINE_VISION_API_KEY"), model: setting("AXLINE_VISION_MODEL") },
     { name: "StepFun step-gui", base: "https://api.stepfun.com/v1", key: env.STEPFUN_API_KEY, model: "step-gui", keyVar: "STEPFUN_API_KEY" },
     { name: "aihubmix qwen3-vl-plus", base: "https://aihubmix.com/v1", key: env.AIHUBMIX_API_KEY, model: "qwen3-vl-plus", keyVar: "AIHUBMIX_API_KEY" },
     { name: "DashScope qwen3-vl-plus", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", key: env.DASHSCOPE_API_KEY, model: "qwen3-vl-plus", keyVar: "DASHSCOPE_API_KEY" },
@@ -74,7 +75,7 @@ export async function doctor() {
     if (r.ok && !working) working = c;
   }
   if (!candidates.length) console.log("  - no vision key found (STEPFUN_API_KEY, AIHUBMIX_API_KEY or DASHSCOPE_API_KEY)");
-  else if (working && working.name !== "configured" && working.model !== "step-gui" && !env.OCU_VISION_MODEL) {
-    console.log(`\nsuggested vision setup:\n  export OCU_VISION_BASE_URL=${working.base}\n  export OCU_VISION_API_KEY=$${working.keyVar}\n  export OCU_VISION_MODEL=${working.model}\n  export OCU_VISION_READ_MODEL=${working.model === "step-gui" ? "step-1o-turbo-vision" : working.model}`);
+  else if (working && working.name !== "configured" && working.model !== "step-gui" && !setting("AXLINE_VISION_MODEL")) {
+    console.log(`\nsuggested vision setup:\n  export AXLINE_VISION_BASE_URL=${working.base}\n  export AXLINE_VISION_API_KEY=$${working.keyVar}\n  export AXLINE_VISION_MODEL=${working.model}\n  export AXLINE_VISION_READ_MODEL=${working.model === "step-gui" ? "step-1o-turbo-vision" : working.model}`);
   }
 }

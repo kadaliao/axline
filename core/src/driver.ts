@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { setting } from "./env.ts";
 
 import type { Shot } from "./vision.ts";
 
@@ -35,7 +36,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 // Release build: axline-mac sits next to the compiled `axline` binary. Dev: the Swift build output.
 const besideExe = join(dirname(process.execPath), "axline-mac");
-export const BIN = process.env.OCU_MAC_BIN ??
+export const BIN = setting("AXLINE_MAC_BIN") ??
   (existsSync(besideExe) ? besideExe : fileURLToPath(new URL("../../mac/.build/release/axline-mac", import.meta.url)));
 
 /**
@@ -72,7 +73,7 @@ export class MacDriver {
     this.proc.on("error", (e) => fail(`could not start: ${e.message}`));
     this.proc.on("exit", (code, sig) => fail(`exited (${sig ?? code})`));
   }
-  call(req: object, timeoutMs = Number(process.env.OCU_CALL_TIMEOUT_MS ?? 20000)): Promise<any> {
+  call(req: object, timeoutMs = Number(setting("AXLINE_CALL_TIMEOUT_MS") ?? 20000)): Promise<any> {
     if (this.dead) return Promise.reject(new Error(this.dead));
     const id = this.nextId++;
     return new Promise((res, rej) => {

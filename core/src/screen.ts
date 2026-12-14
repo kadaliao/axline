@@ -1,6 +1,7 @@
 // The screen as callers see it, shared by the built-in agent (agent.ts) and the MCP server (mcp.ts):
 // waiting until it settles after an action, and telling a caller what an action changed.
 import { render, renderElement, renderHead, type Element, type Observation } from "./driver.ts";
+import { setting } from "./env.ts";
 
 const env = process.env;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -62,7 +63,7 @@ export async function settle(read: (quiet: boolean) => Promise<Observation>,
     prev = cur; was = now;
   }
   // For tuning the waits: when the change first showed and why the wait ended.
-  if (env.OCU_SETTLE_LOG) process.stderr.write(`settle: ${why} after ${Math.round(performance.now() - t0)} ms, ${reads} reads, first change at ${first < 0 ? "-" : `${first} ms`}\n`);
+  if (setting("AXLINE_SETTLE_LOG")) process.stderr.write(`settle: ${why} after ${Math.round(performance.now() - t0)} ms, ${reads} reads, first change at ${first < 0 ? "-" : `${first} ms`}\n`);
   return prev;
 }
 

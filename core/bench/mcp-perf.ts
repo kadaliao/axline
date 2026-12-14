@@ -13,7 +13,7 @@ await Bun.sleep(3000);
 
 const t0 = performance.now();
 const client = new Client({ name: "mcp-perf", version: "0" });
-await client.connect(new StdioClientTransport({ command: "bun", args: ["src/mcp.ts"], env: { ...process.env, OCU_SHELL_ENV: "0" } as Record<string, string> }));
+await client.connect(new StdioClientTransport({ command: "bun", args: ["src/mcp.ts"], env: { ...process.env, AXLINE_SHELL_ENV: "0" } as Record<string, string> }));
 // kind: what the reply showed of the screen (full list, changes only, or "did not change").
 const out: Record<string, { ms: number; chars: number; kind?: string; note?: string }> = { "server start": { ms: Math.round(performance.now() - t0), chars: 0 } };
 

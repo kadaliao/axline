@@ -1,14 +1,16 @@
 // MCP server so any harness (Claude Code, Codex, DeepSeek-based agents) can drive macOS apps.
 // The calling agent supplies the intelligence; these tools give it a cheap, exact view of the UI.
 import { spawnSync } from "node:child_process";
+import { borrows, setting } from "./env.ts";
 // GUI hosts (DeepSeek Harness, Claude desktop...) don't inherit keys set up by an interactive shell.
 // Borrow model keys from the user's shell once, in memory only.
-if (!process.env.DEEPSEEK_API_KEY && !process.env.OCU_API_KEY && process.env.OCU_SHELL_ENV !== "0") {
+if (!process.env.DEEPSEEK_API_KEY && !setting("AXLINE_API_KEY") && setting("AXLINE_SHELL_ENV") !== "0") {
   const sh = process.env.SHELL || "/bin/zsh";
   const r = spawnSync(sh, ["-i", "-l", "-c", "env"], { encoding: "utf8", timeout: 8000, stdio: ["ignore", "pipe", "ignore"] });
+  const before = { ...process.env };  // judged before anything is borrowed, so the shell's order doesn't matter
   for (const line of (r.stdout ?? "").split("\n")) {
     const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m && /(_API_KEY|_BASE_URL)$|^OCU_/.test(m[1]) && !process.env[m[1]]) process.env[m[1]] = m[2];
+    if (m && borrows(m[1], before)) process.env[m[1]] = m[2];
   }
 }
 import { readFileSync } from "node:fs";
@@ -24,8 +26,8 @@ const driver = new MacDriver();
 const env = process.env;
 // Optional extras: each tool below appears only when its model is configured, so a caller never
 // sees a tool that would just fail. The core tools need nothing but Accessibility permission.
-const hasVision = !!(env.OCU_VISION_API_KEY ?? env.STEPFUN_API_KEY);
-const hasPlanner = !!(env.OCU_API_KEY ?? env.DEEPSEEK_API_KEY);
+const hasVision = !!(setting("AXLINE_VISION_API_KEY") ?? env.STEPFUN_API_KEY);
+const hasPlanner = !!(setting("AXLINE_API_KEY") ?? env.DEEPSEEK_API_KEY);
 
 const INSTRUCTIONS = `Drive macOS apps through their accessibility tree. The loop:
 1. observe{app:"<name>"} once. Always name the app: the frontmost app is usually your own host.

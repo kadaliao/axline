@@ -1,16 +1,17 @@
 #!/usr/bin/env bun
 // Usage: bun bench/run.ts [label] [taskId...]
-// Compare configs by env, e.g. `OCU_JEV=0 bun bench/run.ts deepseek-only`.
+// Compare configs by env, e.g. `AXLINE_JEV=0 bun bench/run.ts deepseek-only`.
 import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { runTask, totals } from "../src/agent.ts";
 import { MacDriver, render } from "../src/driver.ts";
 import { tasks } from "./tasks.ts";
-// Measure the models, not the cache (OCU_CACHE=1 to benchmark replays).
-process.env.OCU_CACHE ??= "0";
+import { setting } from "../src/env.ts";
+// Measure the models, not the cache (AXLINE_CACHE=1 to benchmark replays).
+if (setting("AXLINE_CACHE") === undefined) process.env.AXLINE_CACHE = "0";
 
 // Selectors: task ids, or "hard" / "easy" for groups.
-const [label = process.env.OCU_JEV === "0" ? "planner-only" : "jev+planner", ...only] = process.argv.slice(2);
+const [label = setting("AXLINE_JEV") === "0" ? "planner-only" : "jev+planner", ...only] = process.argv.slice(2);
 const pick = (t: { id: string; hard?: boolean }) => !only.length || only.includes(t.id) ||
   (only.includes("hard") && !!t.hard) || (only.includes("easy") && !t.hard);
 const sh = (c: string) => { try { execSync(c, { stdio: "pipe", timeout: 15000 }); return true; } catch { return false; } };

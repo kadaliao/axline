@@ -2,7 +2,7 @@
 // Micro-benchmark of the helper itself (no models involved): how long observe / act / screenshot take.
 // Usage: bun bench/perf.ts [label]      Results: bench/results/perf-<time>-<label>.json
 // Opens Calculator, Finder, Safari, System Settings, TextEdit and Notes; leaves them open.
-// OCU_MAC_BIN=<path> measures another helper build (e.g. an older one, for before/after numbers).
+// AXLINE_MAC_BIN=<path> measures another helper build (e.g. an older one, for before/after numbers).
 import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { MacDriver, type Observation } from "../src/driver.ts";
@@ -78,10 +78,10 @@ await presses(d, "");
 const k = await time(5, () => d.act({ action: "key", key: "escape" }));
 out["act key"] = { p50: k.p50, min: k.min, max: k.max };
 
-// Same presses with the overlay off (OCU_OVERLAY=0): what the helper itself costs.
-process.env.OCU_OVERLAY = "0";
+// Same presses with the overlay off (AXLINE_OVERLAY=0): what the helper itself costs.
+process.env.AXLINE_OVERLAY = "0";
 const plain = new MacDriver();
-delete process.env.OCU_OVERLAY;
+delete process.env.AXLINE_OVERLAY;
 await presses(plain, " overlay off");
 plain.close();
 

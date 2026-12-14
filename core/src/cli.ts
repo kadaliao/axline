@@ -1,10 +1,13 @@
 #!/usr/bin/env bun
 import { runTask, totals } from "./agent.ts";
 import { MacDriver, render } from "./driver.ts";
+import { oldCommandNotice } from "./env.ts";
 
 const args = process.argv.slice(2);
 const noCache = args.includes("--no-cache");
 const [cmd, ...rest] = args.filter((a) => a !== "--no-cache");
+const notice = oldCommandNotice(process.argv0, cmd, !!process.stderr.isTTY);
+if (notice) process.stderr.write(notice + "\n");
 if (cmd === "run" && rest.length) {
   const t0 = performance.now();
   const r = await runTask(rest.join(" "), { log: console.log, noCache });
@@ -22,7 +25,7 @@ if (cmd === "run" && rest.length) {
   await (await import("./doctor.ts")).doctor();
 } else if (cmd === "cache") {
   const { existsSync, readFileSync, rmSync } = await import("node:fs");
-  const file = process.env.OCU_CACHE_FILE ?? `${process.env.HOME}/.cache/ocu/actions.json`;
+  const file = (await import("./cache.ts")).cacheFile();
   if (rest[0] === "clear") { rmSync(file, { force: true }); console.log("cache cleared"); }
   else {
     const db = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
