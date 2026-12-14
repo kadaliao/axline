@@ -7,9 +7,10 @@
 
 ## Why
 
-Installing axline today means `gh release download`, `tar` and `sh install.sh`, on Apple
-silicon only. Releases are built by hand on the maintainer's Mac with
-`scripts/release.sh`.
+Installing axline today means `brew install kadaliao/tap/axline`, or `gh release download`,
+`tar` and `sh install.sh`, on Apple silicon only: an Intel Mac has to build from source.
+Releases are built by hand on the maintainer's Mac with `scripts/release.sh` and
+uploaded with `gh release create`, with no checksum file.
 
 ## What agent-desktop does
 
@@ -25,17 +26,30 @@ silicon only. Releases are built by hand on the maintainer's Mac with
 
 ## Current state
 
-- `scripts/release.sh` builds `dist/axline-<version>-macos-<arch>.tar.gz` for the build
-  machine's architecture.
+- `scripts/release.sh <tag>` builds one archive, `dist/axline-<tag>-macos-<arch>.tar.gz`,
+  for the build machine's architecture (`uname -m`), with a plain `swift build -c release`
+  and `bun build --compile` (no `--target`). It refuses a tag that isn't `v` plus the
+  version in `core/package.json` (`core/src/version.ts` reads it from there). No checksums.
+- v0.8.0 (2026-12-14) is on GitHub as `kadaliao/axline` with one asset,
+  `axline-v0.8.0-macos-arm64.tar.gz`, uploaded by hand.
 - `install.sh` copies to `~/.local/share/axline`, removes quarantine and signs ad hoc.
-- The maintainer's tap `kadaliao/homebrew-tap` already serves other tools (formulae
-  `sessift`, `smd`, `tizi`). It has a `bump.yml` workflow that updates formulae to new
-  releases, run by hand or every 6 hours.
-- Since 0.7.0 the tap has `Formula/ocu.rb` (Apple silicon only, `ocu` and `ocu-mac` in
-  `libexec`, a usage-line test because there is no `--version` yet), and the README and
-  releasing pages mention it. With the rename it becomes `Formula/axline.rb`, installing
-  `axline` and `axline-mac`. Step 3 below is left with the Intel archive and the
-  `--version` test.
+- CI (`.github/workflows/ci.yml`, plan 02) runs unit tests, typecheck, the docs check,
+  the helper build and `--version` on hosted `macos-latest`, actions pinned by commit,
+  Bun 1.4.5. Its first run waited 15 minutes for a runner and was cancelled (GitHub
+  reported capacity limits for macOS arm64 runners); the re-run took 42 s. A job's
+  `timeout-minutes` only counts once a runner has picked it up.
+- The tap `kadaliao/homebrew-tap` already has `Formula/axline.rb`: the arm64 archive
+  (`depends_on arch: :arm64`), `axline` and `axline-mac` side by side in `libexec`,
+  `axline` linked into `bin`, a usage-line test. `formula_renames.json` maps `ocu` to
+  `axline`. There is deliberately no `ocu` link in `bin`: another project installs an
+  `ocu` command; the caveats tell users to change MCP configs that name the old path.
+- The tap's `bump.yml` runs `scripts/bump.py` by hand or every 6 hours. The script
+  finds the current version from a `version` line or the first
+  `/releases/download/v<ver>/` url, replaces it in `version` and `url` lines only, and
+  recomputes every `sha256` by pairing it with the nearest `url`. It understands
+  `on_arm`/`on_intel` blocks with one `url` and one `sha256` each (as in
+  `open-agent-artifacts.rb`) and the cask form `arch arm:, intel:` with
+  `sha256 arm:, intel:`. It reads `releases/latest`, so drafts are never picked up.
 
 ## Plan
 
@@ -46,19 +60,23 @@ silicon only. Releases are built by hand on the maintainer's Mac with
      executables: their embedded payload may not survive it.
 2. **A release workflow** (`.github/workflows/release.yml`, on tag push): runs the CI
    checks, builds both archives on `macos-latest`, writes checksums, and creates the
-   GitHub release as a draft for the maintainer to edit and publish. Build-provenance
-   attestation (`actions/attest-build-provenance`) is cheap to add.
-3. **Homebrew formula** `Formula/axline.rb` in `kadaliao/homebrew-tap`:
-   - binary download per architecture, installing `axline` and `axline-mac` side by side in
-     `libexec`, with `axline` linked into `bin`;
+   GitHub release as a draft for the maintainer to edit and publish. It must tolerate a
+   long wait for a macOS runner, and must refuse a tag that doesn't match
+   `core/package.json`. Keep `scripts/release.sh` working locally as the fallback.
+   Build-provenance attestation (`actions/attest-build-provenance`) is easy to add;
+   decide whether it is worth its permissions (`id-token: write`, `attestations: write`).
+3. **Homebrew formula** `Formula/axline.rb` in `kadaliao/homebrew-tap` (the rename,
+   `formula_renames.json` and the decision against an `ocu` link are done):
+   - a binary download per architecture, in a shape `bump.py` can bump (`on_arm` and
+     `on_intel` blocks, one `url` and one `sha256` each), instead of
+     `depends_on arch: :arm64`;
    - a `test do` block running `axline --version`;
    - check whether the binaries need the ad hoc signature `install.sh` applies, and add
-     it in `install` if so;
-   - for users of the old `ocu` formula: a `formula_renames.json` entry (`"ocu": "axline"`)
-     so `brew upgrade` moves them over, and whether to keep an `ocu` link in `bin` while
-     MCP configs still name `/opt/homebrew/opt/ocu/bin/ocu`.
+     it in `install` if so.
 
-   Make sure `bump.yml` picks it up. Then `brew install kadaliao/tap/axline` works.
+   The formula can only point at archives that exist, and v0.8.0 has no x86_64 archive,
+   so the switch lands with the first release that has both. Until then the tap stays
+   as it is.
 4. **Docs.** README install section (Homebrew first, archive second), releasing (the new
    workflow, plus running `gh workflow run bump.yml -R kadaliao/homebrew-tap` after
    publishing), troubleshooting. Both languages.
