@@ -12,6 +12,7 @@ callers and the built-in agent see the same screen format, so this page applies 
 - [Waiting for a condition](#waiting-for-a-condition)
 - [Change replies](#change-replies)
 - [Batches](#batches)
+- [Refusals](#refusals)
 
 ## The screen
 
@@ -39,6 +40,9 @@ has them:
   `TextField`, `TextArea`, `CheckBox`, `RadioButton`, `PopUpButton`, `MenuItem`,
   `MenuButton`, `Link`, `ComboBox`, `Slider`, `Tab`, `Cell`, `Row`, `SearchField`,
   and `Text` (read-only text).
+- `SecureTextField` is a password field. Its text is never read or shown, not even its
+  length: the line has no value, and `[filled]` when the field holds text. `find_text`
+  and `wait` don't see its text either.
 
 **Optional lines** under the first:
 
@@ -81,7 +85,7 @@ A ref (`e112`) names one element.
 | `press` | `ref`, `extend?` | Presses a button, link, menu item, tab, cell or row. On a table row or a file it is a single click: it selects the item; `extend: true` adds it to the selection |
 | `open` | `ref` | A double click on a file, folder or row: opens the file or goes into the folder |
 | `set_value` | `ref`, `text` | Sets a text field's value directly |
-| `type` | `text`, `ref?` | Types text. With a `ref`, into that field; without one, into the focused field |
+| `type` | `text`, `ref?` | Types text. With a `ref`, into that field; without one, into the focused field. A password field takes text only with its `ref` |
 | `key` | `key`, `repeat?` | A key or combination: `return`, `tab`, `escape`, `space`, `delete`, arrow keys, `cmd+n`, `cmd+shift+g`… `repeat` (up to 50) presses it again |
 | `scroll` | `ref?`, `direction`, `amount?` | Scrolls the element's list or the window `up` or `down`, by `amount` lines (default 10) |
 | `menu` | `path` | Clicks a menu bar item by its titles, for example `["File", "New Folder"]` |
@@ -105,7 +109,8 @@ Some behavior applies to all actions:
   (column, icon and gallery view). `press` selects one, which in column view shows a
   folder's contents; `open` opens it. Icon and gallery view list only the files that are
   visible.
-- Every action is refused while the screen is locked.
+- Every action is refused while the screen is locked, and some always are: see
+  [refusals](#refusals).
 - Menus are often faster than buttons: `menu{path:["Go","Downloads"]}` in Finder, or a
   shortcut such as `key{key:"cmd+n"}`.
 
@@ -186,3 +191,34 @@ An `act` call can carry more steps in `then`, run in order:
 
 The built-in agent batches too, with stricter rules about what may follow a change. See
 [built-in agent](agent.md#batches-and-the-local-finish-check).
+
+## Refusals
+
+Some actions are refused before anything is sent. The error starts with `refused:`, says
+what was refused and why, says that nothing was sent, and says what to do instead.
+Retrying the same action gets the same answer.
+
+- **Typing into a password field without its ref.** `type` without a `ref` is refused
+  when keyboard focus is in a `SecureTextField`. Pass the field's ref to fill it in.
+- **System shortcuts.** `key` refuses the shortcuts that lock the screen (`ctrl+cmd+q`),
+  log out (`shift+cmd+q`), open the Force Quit window (`option+cmd+escape`) and empty
+  the Trash (`shift+cmd+delete`). Extra modifiers don't get around it:
+  `option+shift+cmd+q` logs out without asking and is refused too. `cmd+q` is allowed.
+  An unknown modifier name (`fn+cmd+q`) is an error instead of being dropped.
+- **The same items in menus.** `menu`, `press` on an open menu's item and `click_at` on
+  one refuse any menu item with one of those shortcuts, whatever its title or
+  language, and the Apple menu's Sleep, Restart, Shut Down, Lock Screen and Log Out
+  items.
+- **Apps the user denied.** Apps named in `AXLINE_DENY_APPS` are not read, opened or
+  used: `observe`, `open_app`, `open_url`, input while no app is observed (it would go
+  to the frontmost app), and `click_at` or `scroll` over their windows.
+- **System processes.** `loginwindow` and `WindowServer` are never driven. Apps without
+  a Dock icon (the Dock, menu bar extras) can't be observed; the error says so instead of
+  "app not running".
+
+The user can allow the shortcuts and menu items with `AXLINE_ALLOW_SYSTEM_KEYS=1` (see
+[configuration](configuration.md#safety)). It is a setting, not a field of an action, so a
+model can't turn it on by itself.
+
+Over MCP, when the app being worked on quits (after `cmd+q`, say), the next reply says
+`<app> quit: it is no longer running` before showing the app that is in front now.

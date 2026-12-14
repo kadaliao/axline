@@ -18,9 +18,53 @@ screen format or tool behavior; such changes are listed under **Changed**.
 - Releases are built by a workflow on a tag push, which runs the CI checks and leaves a
   draft release for the maintainer to publish. `scripts/release.sh` builds the same two
   archives on a maintainer's Mac. See [releasing](docs/releasing.md).
+- `AXLINE_DENY_APPS`: apps axline must never read or use, by name or bundle id, for
+  password managers and banking apps. `observe`, `open_app`, `open_url`, input while no
+  app is observed, and `click_at` or `scroll` over such an app's window are refused.
+- `AXLINE_ALLOW_SYSTEM_KEYS=1` lets through the shortcuts and menu items listed under
+  *Changed*, for a task that needs exactly that.
+- Over MCP, a reply says `<app> quit: it is no longer running` when the app being worked
+  on quits, instead of showing the next app's screen as if nothing happened.
+- `axline setup <client>` registers the MCP server in Claude Code, Codex, opencode, Cursor,
+  Claude Desktop or Gemini CLI, with the path of the axline that runs it (the stable
+  `/opt/homebrew/opt/axline/bin/axline` for Homebrew). It changes only its own entry, keeps
+  comments, backs the file up, asks first, and renames old `ocu` entries of this tool.
+  `axline setup` alone lists the clients and whether each has axline. See
+  [MCP setup](docs/mcp.md#connect-your-agent).
+- `axline guide` prints the guide for agents: the MCP server's instructions, from the same
+  source as the server, then setup and troubleshooting.
+- An agent skill, `skills/axline/SKILL.md`, that finds the binary and loads `axline guide`:
+  `npx skills add kadaliao/axline --skill axline`.
+- `axline doctor` and `axline setup` say which binary runs, and warn when the `ocu` on
+  `PATH` is another program.
+
+### Changed
+
+- Password fields are listed as `SecureTextField`, with `[filled]` when they hold text,
+  and never with a value. Before, they were listed as `TextField` with one masking
+  character per typed one, which gave the password's length away, and `find_text` could
+  find it.
+- `type` without a `ref` is refused when a password field has focus: text goes into one
+  only by its ref. With a ref, it is typed by the keyboard only.
+- `key` refuses the shortcuts that lock the screen (`ctrl+cmd+q`), log out
+  (`shift+cmd+q`), open Force Quit (`option+cmd+escape`) and empty the Trash
+  (`shift+cmd+delete`), with any extra modifiers. `cmd+q` is still allowed. `menu`,
+  `press` on an open menu's item and `click_at` on one refuse menu items with those
+  shortcuts, in any language, and the Apple menu's Sleep, Restart, Shut Down, Lock Screen
+  and Log Out, whose hidden alternates restart or shut down without asking.
+- A key combination with an unknown modifier (`fn+cmd+q`) is an error. It used to be
+  sent without that modifier.
+- `observe` of `loginwindow` or `WindowServer` says they are system processes, and of an
+  app without a Dock icon that it runs only in the background, instead of "app not
+  running".
+- The built-in agent blanks what it types into a password field in its log and step log,
+  and doesn't cache such a run.
 
 ### Fixed
 
+- `click_at` on an item of an open menu clicks that item. When the window had to be
+  brought forward first, that closed the menu and the click landed on the window under
+  it.
 - The release `axline` needs macOS 13 again, as the README says. The arm64 builds of 0.7.1
   and 0.8.0 (the two that were checked) needed macOS 26, because they took the Bun runtime
   from the build Mac's own Bun (a Homebrew build for macOS 26); the helper was not affected. Releases now use Bun's published runtimes,

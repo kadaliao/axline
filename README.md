@@ -87,7 +87,7 @@ brew install kadaliao/tap/axline
 ```
 
 Homebrew's copy lives at `/opt/homebrew/opt/axline/bin/axline` (`/usr/local/opt/...` on an
-Intel Mac); use that path as the MCP command. Or from the release archive, `macos-arm64` for
+Intel Mac). Or from the release archive, `macos-arm64` for
 Apple silicon and `macos-x86_64` for Intel:
 
 ```sh
@@ -109,6 +109,17 @@ The installer puts `axline` and its helper in `~/.local/share/axline` (override 
 
 ## Quick start
 
+**Connect your agent.** `axline setup` lists the agents it knows and whether each already
+has axline; `axline setup <client>` registers this install's MCP server in one:
+
+```sh
+axline setup               # claude-code, codex, opencode, cursor, claude-desktop, gemini
+axline setup claude-code   # or codex, opencode, ...
+```
+
+It writes the path of the axline that runs it, shows what will change and asks first.
+Other clients, and the configs by hand, are in [MCP setup](docs/mcp.md).
+
 Check permissions and keys, then look at an app:
 
 ```sh
@@ -116,15 +127,9 @@ axline doctor              # permissions, and which model keys answer
 axline observe Calculator  # Calculator's elements, one per line
 ```
 
-**Use it from your agent.** Register the MCP server, for example in Claude Code:
-
-```sh
-claude mcp add axline -- ~/.local/share/axline/axline mcp
-```
-
 Then ask your agent something like *"Use axline to work out 789 × 36 in Calculator."*
-For Codex, opencode, Cursor, Claude Desktop and DeepSeek Harness, see
-[MCP setup](docs/mcp.md).
+Agents that load skills can also install the axline skill, which teaches them the loop
+from the installed version: `npx skills add kadaliao/axline --skill axline`.
 
 **Or let axline do it alone:**
 
@@ -154,6 +159,8 @@ each action, works out what changed, and runs the built-in agent.
 | `axline doctor` | Prints the version line, then checks permissions and which planner, Jev and vision keys answer |
 | `axline observe [app]` | Prints an app's elements (the frontmost app if none is named) |
 | `axline mcp` | Runs the MCP server over stdio |
+| `axline setup [client]` | Registers the MCP server in an agent's config, or lists the agents |
+| `axline guide` | Prints the guide for agents: the MCP server's instructions, then setup and troubleshooting |
 | `axline run "<goal>" [--no-cache]` | Runs the built-in agent on a goal |
 | `axline cache [clear]` | Lists or clears the action cache |
 | `axline --version` | Prints the version, the architecture and the helper path (also `axline version`) |
@@ -172,6 +179,19 @@ acts, and every action is refused while the screen is locked.
 - **What stays local can still be private.** `observe` output, screenshots, benchmark
   results and the action cache (`~/.cache/axline/actions.json`) contain what was on your
   screen. Check them before you paste them into an issue.
+- **Password fields are never read.** They are listed as `SecureTextField`, without
+  their text or its length, and text goes into one only when the caller names it by its
+  ref. What the built-in agent types into one is blanked in its logs and never cached.
+- **Some things are refused.** The shortcuts and menu items that lock the screen, log
+  out, open Force Quit, empty the Trash, sleep, restart or shut down are refused unless
+  you set `AXLINE_ALLOW_SYSTEM_KEYS=1`. `cmd+q` is allowed. See
+  [refusals](docs/concepts.md#refusals).
+- **Keep it out of sensitive apps.** List the apps axline must never read or use, such as
+  your password manager and banking apps, in `AXLINE_DENY_APPS`:
+
+  ```sh
+  export AXLINE_DENY_APPS="1Password,Keychain Access,com.apple.Passwords"
+  ```
 
 ## Documentation
 
@@ -202,7 +222,7 @@ bun core/src/cli.ts doctor
 ```
 
 From a checkout, `bun core/src/cli.ts` takes the same commands as `axline`. To register this
-copy as an MCP server: `claude mcp add axline -- bun /path/to/axline/core/src/mcp.ts`.
+copy as an MCP server: `bun core/src/cli.ts setup <client>`.
 `./scripts/release.sh` builds the release archives for both architectures; see
 [releasing](docs/releasing.md).
 

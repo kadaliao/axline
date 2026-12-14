@@ -2,8 +2,9 @@
 
 **English** · [简体中文](troubleshooting.zh-CN.md)
 
-Start with `axline doctor`, run from the same app that runs axline. It checks Accessibility,
-Screen Recording, and which planner, Jev and vision keys answer.
+Start with `axline doctor`, run from the same app that runs axline. It says which binary
+runs, then checks Accessibility, Screen Recording, and which planner, Jev and vision keys
+answer.
 
 - [Permissions](#permissions)
 - [Installing and starting](#installing-and-starting)
@@ -101,7 +102,8 @@ MCP tool names (`observe`, `act`…) and the screen format are the same.
    ```
 
    In JSON or TOML configs, change the `command` to the new path and the server's key
-   (`"ocu"`, `[mcp_servers.ocu]`) to `axline`. [MCP setup](mcp.md#connect-your-agent)
+   (`"ocu"`, `[mcp_servers.ocu]`) to `axline`; `axline setup <client>` does that for the
+   clients it knows, keeping the entry's `env`. [MCP setup](mcp.md#connect-your-agent)
    has each client's format. Hosts name the tools after that key (Claude Code's
    `mcp__ocu__act` becomes `mcp__axline__act`), so update permission lists that name
    them.
@@ -112,8 +114,25 @@ MCP tool names (`observe`, `act`…) and the screen format are the same.
 
 If an `ocu` on your `PATH` isn't axline (`ocu --version` doesn't start with `axline`),
 configs that still call `ocu` reach the other program: move them over as above.
+`axline doctor` and `axline setup` warn about such an `ocu`, and setup lists the entries
+that run it; it leaves them alone, since they may be meant for that program.
 
 ## MCP
+
+**The agent has no axline tools.** The server isn't registered in that client, or the
+client hasn't restarted since. `axline setup` lists the clients and whether each has
+axline; `axline setup <client>` adds it. Then start a new session (command-line agents)
+or quit and reopen the app (Claude Desktop, Cursor).
+
+**A config runs another axline.** `axline setup` shows `axline runs <path>` for a client
+whose entry names another binary, such as an old install after moving to Homebrew. Run
+`axline setup <client>` from the axline you want; the first lines it prints (also in
+`axline doctor`) say which binary that is.
+
+**setup says a config "does not parse".** It never rewrites a file it can't read
+completely. Fix the line it names, or move the file away so setup starts a new one, and
+run it again. For an entry in a form it doesn't edit (a TOML inline table, say), it
+says what to change by hand.
 
 **`click_visual`, `read_visual` or `run_task` are missing.** They appear only when their
 keys are set. GUI apps don't get your shell's variables; the server borrows them from
@@ -137,6 +156,12 @@ frontmost app.
 | `no app named …` | macOS couldn't find an app by that name | Use the name the app has in the Applications folder |
 | `not clicked: … is at its position` | The element needs a real click, but another window, sheet, popover or menu covers it, or it is scrolled out of view. Nothing was sent | Close or answer what covers it, or scroll the element into view, then observe again |
 | `press failed (accessibility error …), but it may still have reached the app` | The app answered the press with an error that doesn't say whether it acted, so no click was sent in its place | Observe before trying again, so the press isn't done twice |
+| `refused: keyboard focus is in a password field` | `type` without a `ref` while a password field has focus. Nothing was typed | Pass the password field's ref, or press the field you meant first |
+| `refused: … locks the screen` (or logs out, opens the Force Quit window, empties the Trash) | A system shortcut, or a menu item with one, or the Apple menu's Sleep, Restart, Shut Down, Lock Screen or Log Out. Nothing was sent | Reach the goal another way. If you really want it, set `AXLINE_ALLOW_SYSTEM_KEYS=1` ([configuration](configuration.md#safety)) |
+| `refused: … is on the user's list of apps axline must not use` | The app is in `AXLINE_DENY_APPS`. Nothing was read or sent | Remove it from the list if axline should use it |
+| `refused: … is a system process` / `… runs only in the background` | `loginwindow` and `WindowServer` are never driven; apps without a Dock icon can't be observed | Name an app that has a Dock icon |
+| `unknown modifier "…"` | A key combination with a modifier other than `cmd`, `shift`, `option` (`alt`) or `ctrl`. Nothing was sent | Use those names |
+| `… quit: it is no longer running` | Over MCP, the app being worked on quit (after `cmd+q`, say); the screen below it is the app in front now | Observe the app you want next |
 
 ## Known limits
 

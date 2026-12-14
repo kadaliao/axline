@@ -2,7 +2,7 @@ import { MacDriver, type Element, type Observation } from "./driver.ts";
 import { decide as planDecide, type ActStep, type Expect, type Step } from "./policy.ts";
 import type { WaitFor } from "./screen.ts";
 import { ask, locate, VISION_MAX } from "./vision.ts";
-import { bigChange, changes, changesUI, gapAfter, has, isBrowser, norm, runWait, settle, shape, textOf, waits } from "./screen.ts";
+import { bigChange, changes, changesUI, gapAfter, has, isBrowser, norm, redactStep, runWait, SECURE, settle, shape, textOf, waits } from "./screen.ts";
 import * as cache from "./cache.ts";
 
 /** What the loop needs from the helper. Callers that already run one (the MCP server) pass it in; tests pass a fake. */
@@ -22,8 +22,9 @@ const reader = (driver: Driver) => (quiet: boolean) => driver.observe(undefined,
 // "done" costs far more than one more call.
 
 // Text on these roles proves nothing: controls name places you could go next, one-line fields echo what was typed.
+// A password field shows only its label ("Password"), and a login form coming up is no sign of a goal met.
 const NO_PROOF = new Set(["Button", "MenuItem", "MenuBarItem", "MenuButton", "Link", "Tab", "CheckBox", "RadioButton",
-  "PopUpButton", "Row", "Cell", "List", "Slider", "TextField", "SearchField", "ComboBox"]);
+  "PopUpButton", "Row", "Cell", "List", "Slider", "TextField", "SearchField", "ComboBox", SECURE]);
 // Text is compared with norm() and has() (screen.ts, shared with the wait action): case, width, digit grouping and
 // invisible marks don't matter, and a number or latin word matches only as a whole token.
 export { has };
@@ -206,13 +207,14 @@ async function replay(driver: Driver, cached: cache.CachedStep[], say: Say, reco
     }
     before = shape(obs);
     const res = await perform(driver, step).catch((e) => ({ error: String(e) }) as Awaited<ReturnType<typeof perform>>);
-    const s: StepLog = { tier: "cache", ...timed({ wait_ms: wait, act_ms: lap() }), step, target: res.target, error: res.error, via: res.via };
+    const shown = redactStep(step, obs);
+    const s: StepLog = { tier: "cache", ...timed({ wait_ms: wait, act_ms: lap() }), step: shown, target: res.target, error: res.error, via: res.via };
     steps.push(s);
-    log(`[cache] ${fmtTime(s)}ms ${JSON.stringify(step)}${res.target ? ` [${res.target}]` : ""} -> ${res.error ?? "ok"}`);
+    log(`[cache] ${fmtTime(s)}ms ${JSON.stringify(shown)}${res.target ? ` [${res.target}]` : ""} -> ${res.error ?? "ok"}`);
     if (res.error) break;
     // A wait's last read is a screen seen during the replay: text that was on it is no proof for done (confirmed).
     if (res.obs) seen.push(res.obs);
-    say(`${JSON.stringify(step)} -> ok`, actKey(step, obs));
+    say(`${JSON.stringify(shown)} -> ok`, actKey(step, obs));
     noteTyping(typed, step);
     record.push(c);
     // Keypad-style press runs don't need to wait for the UI between keys.
@@ -378,8 +380,9 @@ export async function runTask(goal: string, opts: { maxSteps?: number; log?: (s:
           unsettled = false;
           break;
         }
-        // Same action on an unchanged screen already did nothing once: don't repeat it.
-        const key = JSON.stringify(step), same = actKey(step, plan);
+        // Same action on an unchanged screen already did nothing once: don't repeat it. `key` is the step as history and
+        // logs show it, with what it types into a password field blanked; `same` stays in memory for the guards.
+        const key = JSON.stringify(redactStep(step as any, plan)), same = actKey(step, plan);
         // Ping-pong (A, B, A, B, A, ...) between two actions is a loop too.
         const recent = keys.slice(-5);
         const pingPong = recent.length === 5 && new Set(recent).size === 2 && recent[0] === recent[2] && recent[2] === recent[4] && recent[1] === same;
@@ -442,7 +445,10 @@ export async function runTask(goal: string, opts: { maxSteps?: number; log?: (s:
         const run = named.step;
         skips = 0;
         const res = await perform(driver, run).catch((e) => ({ error: String(e) }) as Awaited<ReturnType<typeof perform>>);
-        const s = push({ step: run, target: res.target, error: res.error, via: res.via }, { wait_ms: wait, act_ms: lap() });
+        const shown = redactStep(run as any, plan);
+        const s = push({ step: shown, target: res.target, error: res.error, via: res.via }, { wait_ms: wait, act_ms: lap() });
+        // The cache file would keep a password typed into a password field: such a run is not recorded.
+        if (shown !== run) cacheable = false;
         if (!res.error) {
           // A ref step runs on `plan`, or on a later screen where its element was kept (same ref, role, label).
           const ref = (run as any).ref;

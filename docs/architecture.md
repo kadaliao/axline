@@ -19,8 +19,9 @@ mac/                     Swift helper (axline-mac), one file
   Sources/axline-mac/main.swift
 core/                    TypeScript core, run with Bun
   src/
-    cli.ts               axline run / observe / mcp / doctor / cache / --version
-    mcp.ts               MCP server: tools, server instructions, key borrowing
+    cli.ts               axline run / observe / mcp / setup / guide / doctor / cache / --version
+    mcp.ts               MCP server: tools, key borrowing
+    instructions.ts      the MCP server instructions (also printed by axline guide)
     driver.ts            talks to the helper; ref numbering; text rendering of a screen
     screen.ts            settle, change replies, batches (shared by MCP and the agent)
     agent.ts             the built-in agent loop, local finish check, guards
@@ -30,8 +31,12 @@ core/                    TypeScript core, run with Bun
     doctor.ts            axline doctor
     version.ts           axline --version; the version comes from package.json only
     env.ts               settings: AXLINE_* variables, falling back to the old OCU_* names
+    setup.ts             axline setup: registers the MCP server in a client's config
+    self.ts              which binary runs, and the command a client should start
+    guide.ts             axline guide: the guide for agents
     *.test.ts            unit tests (bun test)
   bench/                 benchmarks (see benchmarks.md)
+skills/axline/SKILL.md   the agent skill: finds the binary and runs axline guide
 scripts/
   release.sh             builds dist/axline-<version>-macos-{arm64,x86_64}.tar.gz and checksums.txt
   mcp-handshake.ts       checks that a built axline answers MCP's initialize
@@ -72,6 +77,7 @@ echoes it.
 | `{"id":2,"cmd":"observe","app":"Calculator","quiet":false}` | An observation: `{app, window, window_id, sheet?, elements:[{ref, role, label, value?, state?, f?}], others?, error?}` |
 | `{"id":3,"cmd":"act","action":"press","ref":"e4"}` | `{ok?, error?, target?, via?, note?}` |
 | `{"id":4,"cmd":"screenshot","max":1280}` | `{path, x, y, w, h, px_w, px_h}` or `{error}` |
+| `{"id":5,"cmd":"check_shortcut","key":"ctrl+cmd+q"}` or `"path":["Apple","Lock Screen"]` | `{refused}`, `{ok}` or `{error}`: whether `key` or `menu` would refuse it. Sends and presses nothing |
 
 - `app` is optional and matches the localized name, bundle name or bundle id of a running
   app. `quiet` is a repeat read while waiting for the screen to settle: it neither raises
@@ -91,6 +97,10 @@ The helper also:
 - reads several attributes per element in one call, and sets a 1 s timeout per
   accessibility call so a hung app can't block for long;
 - refuses every action while the screen is locked;
+- holds every [refusal](concepts.md#refusals) (password fields, system shortcuts and
+  menu items, denied apps), so they apply to any client of the protocol, not only to the
+  core; it never sends a password field's value, which it drops in the same read that
+  finds the field;
 - removes `ELECTRON_RUN_AS_NODE` from its environment, so Electron apps it opens don't
   start as plain Node and quit when the host itself is an Electron app;
 - draws the overlay alongside actions, without holding them up.

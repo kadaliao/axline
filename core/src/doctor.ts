@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { setting } from "./env.ts";
 import { BIN, MacDriver } from "./driver.ts";
 import { versionLine } from "./version.ts";
+import { binaryLine, ocuWarning } from "./self.ts";
 
 const env = process.env;
 const ok = (s: string) => console.log(`  ✓ ${s}`);
@@ -25,6 +26,9 @@ async function chat(base: string, key: string | undefined, model: string, maxTok
 
 export async function doctor() {
   console.log(versionLine());
+  console.log(binaryLine());
+  const ocu = ocuWarning();
+  if (ocu) console.log(ocu);
   console.log("permissions");
   const bin = BIN;
   if (!existsSync(bin)) { bad(`helper not built: ${bin} (cd mac && swift build -c release)`); return; }

@@ -134,7 +134,9 @@ replays the steps first.
   Results, counts or titles read off the old screen are never replayed; the planner
   checks them.
 - **Not cached.** Runs that read content (`find_text`, `read_visual`, `note`), because
-  their results change.
+  their results change, and runs that typed into a password field, so the password
+  isn't written to disk. In the agent's log and step log, that text shows as
+  `(redacted)`.
 
 `axline cache` lists the entries with their hit counts; `axline cache clear` deletes them.
 `AXLINE_CACHE=0` turns the cache off, and `AXLINE_CACHE_FILE` moves it. The benchmark turns it

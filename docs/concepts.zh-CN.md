@@ -12,6 +12,7 @@ axline 里用到的术语，以及屏幕、ref、操作和回复是怎么工作�
 - [等待某个条件](#等待某个条件)
 - [变化回复](#变化回复)
 - [批量操作](#批量操作)
+- [拒绝的操作](#拒绝的操作)
 
 ## 屏幕
 
@@ -35,6 +36,8 @@ axline 里用到的术语，以及屏幕、ref、操作和回复是怎么工作�
 - 角色（Role）就是 macOS 辅助功能角色去掉 `AX` 前缀：`Button`、`TextField`、`TextArea`、`CheckBox`、
   `RadioButton`、`PopUpButton`、`MenuItem`、`MenuButton`、`Link`、`ComboBox`、`Slider`、`Tab`、`Cell`、
   `Row`、`SearchField`，以及 `Text`（只读文字）。
+- `SecureTextField` 是密码框。它的内容从不读取、从不显示，连长度也不给：这一行没有值，框里有文字时标 `[filled]`。
+  `find_text` 和 `wait` 也看不到它的内容。
 
 第一行下面的**可选行**：
 
@@ -68,7 +71,7 @@ bundle id（`com.apple.calculator`）都可以。axline 会把这个应用的窗
 | `press` | `ref`, `extend?` | 按下按钮、链接、菜单项、标签页、单元格或行。对表格行和文件相当于单击：选中它；`extend: true` 表示加入已有选择 |
 | `open` | `ref` | 相当于双击文件、文件夹或行：打开文件，或者进入文件夹 |
 | `set_value` | `ref`, `text` | 直接设置输入框的值 |
-| `type` | `text`, `ref?` | 输入文字。带 `ref` 时输入到那个输入框；不带时输入到当前聚焦的输入框 |
+| `type` | `text`, `ref?` | 输入文字。带 `ref` 时输入到那个输入框；不带时输入到当前聚焦的输入框。密码框只接受带 `ref` 的输入 |
 | `key` | `key`, `repeat?` | 一个按键或组合键：`return`、`tab`、`escape`、`space`、`delete`、方向键、`cmd+n`、`cmd+shift+g`……`repeat`（最多 50）表示重复按 |
 | `scroll` | `ref?`, `direction`, `amount?` | 把元素所在的列表或整个窗口向 `up` 或 `down` 滚动 `amount` 行（默认 10） |
 | `menu` | `path` | 按标题点击菜单栏里的菜单项，比如 `["文件", "新建文件夹"]`（英文系统用 `["File", "New Folder"]`） |
@@ -87,7 +90,7 @@ bundle id（`com.apple.calculator`）都可以。axline 会把这个应用的窗
   没有按下动作的元素也一样。真实点击会先把应用带到前面，只在元素所在位置确实是它自己的窗口时才发出（否则操作失败，返回 `not clicked: …`，什么也不发送），回复里写明 `"via":"click"`。
 - 访达以及“打开”“存储”面板里的文件，在列表视图里列为 `Row`，在分栏、图标和画廊视图里列为 `Cell`。
   `press` 选中它（分栏视图里选中文件夹就会显示它的内容），`open` 打开它。图标和画廊视图只列出看得见的文件。
-- 屏幕锁定时，所有操作都会被拒绝。
+- 屏幕锁定时，所有操作都会被拒绝；还有一些操作任何时候都会被拒绝，见[拒绝的操作](#拒绝的操作)。
 - 菜单往往比按钮快：在访达里用 `menu{path:["前往","下载"]}`（英文系统是 `["Go","Downloads"]`），
   或者用快捷键，比如 `key{key:"cmd+n"}`。
 
@@ -153,3 +156,28 @@ bundle id（`com.apple.calculator`）都可以。axline 会把这个应用的窗
 - 回复会列出每一步的结果，然后给一次屏幕。
 
 内置 agent 也会批量操作，对屏幕变化之后能接什么步骤有更严格的规则，见[内置 agent](agent.zh-CN.md#批量与本地完成检查)。
+
+## 拒绝的操作
+
+有些操作在发出任何东西之前就会被拒绝。报错以 `refused:` 开头，写明拒绝了什么、为什么、什么也没发送，
+以及可以改用什么办法。重试同一个操作只会得到同样的回答。
+
+- **不带 ref 往密码框里输入。** 键盘焦点在 `SecureTextField` 里时，不带 `ref` 的 `type` 会被拒绝。
+  要填密码框，就传它的 ref。
+- **系统快捷键。** `key` 拒绝锁屏（`ctrl+cmd+q`）、退出登录（`shift+cmd+q`）、打开“强制退出”窗口
+  （`option+cmd+escape`）和清倒废纸篓（`shift+cmd+delete`）的快捷键。多按修饰键也绕不过去：
+  `option+shift+cmd+q` 会不经确认直接退出登录，同样被拒绝。`cmd+q` 允许。不认识的修饰键名（`fn+cmd+q`）
+  会报错，不再被悄悄丢掉。
+- **菜单里的同类项。** `menu`、对已打开菜单里某一项的 `press`，以及点在这种菜单项上的 `click_at`，
+  都会拒绝带上述快捷键的菜单项，不管标题是什么、哪种语言；苹果菜单里的睡眠、重新启动、关机、锁定屏幕和退出登录
+  也一律拒绝。
+- **用户禁止的应用。** `AXLINE_DENY_APPS` 里列出的应用不会被读取、打开或操作：`observe`、`open_app`、
+  `open_url`、还没观察任何应用时的输入（它会落到最前面的应用上），以及落在它们窗口上的 `click_at` 和 `scroll`。
+- **系统进程。** 从不操作 `loginwindow` 和 `WindowServer`。没有程序坞图标的应用（程序坞本身、菜单栏小工具）
+  不能被观察；报错会直说，不再说 “app not running”。
+
+用户可以设置 `AXLINE_ALLOW_SYSTEM_KEYS=1` 放行这些快捷键和菜单项（见[配置](configuration.zh-CN.md#安全)）。
+它是一项设置，不是操作里的字段，所以模型自己打不开它。
+
+通过 MCP 使用时，如果正在操作的应用退出了（比如按了 `cmd+q`），下一次回复会先写
+`<app> quit: it is no longer running`，再给出现在最前面的应用的屏幕。

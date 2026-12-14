@@ -2,7 +2,7 @@
 
 [English](troubleshooting.md) · **简体中文**
 
-先跑 `axline doctor`，要在运行 axline 的那个应用里跑。它会检查辅助功能、屏幕录制权限，以及规划模型、Jev 和视觉模型的 key 能不能用。
+先跑 `axline doctor`，要在运行 axline 的那个应用里跑。它先说明跑的是哪个二进制，再检查辅助功能、屏幕录制权限，以及规划模型、Jev 和视觉模型的 key 能不能用。
 
 - [权限](#权限)
 - [安装与启动](#安装与启动)
@@ -68,13 +68,19 @@ MCP 工具名（`observe`、`act`……）和屏幕格式都没变。
    claude mcp add axline -- ~/.local/share/axline/axline mcp
    ```
 
-   JSON 或 TOML 配置里，把 `command` 改成新路径，把服务的键名（`"ocu"`、`[mcp_servers.ocu]`）改成 `axline`。各客户端的格式见 [MCP 接入](mcp.zh-CN.md#接入你的-agent)。宿主按这个键名给工具命名（Claude Code 的 `mcp__ocu__act` 会变成 `mcp__axline__act`），权限列表里写了这些名字的，也要一起改。
+   JSON 或 TOML 配置里，把 `command` 改成新路径，把服务的键名（`"ocu"`、`[mcp_servers.ocu]`）改成 `axline`；对它认识的客户端，`axline setup <客户端>` 会替你改，条目里的 `env` 保留。各客户端的格式见 [MCP 接入](mcp.zh-CN.md#接入你的-agent)。宿主按这个键名给工具命名（Claude Code 的 `mcp__ocu__act` 会变成 `mcp__axline__act`），权限列表里写了这些名字的，也要一起改。
 4. Homebrew：`brew install kadaliao/tap/axline`，MCP 的 command 改用 `/opt/homebrew/opt/axline/bin/axline`。
 5. 确认没有东西再用它们之后，删掉 `~/.local/share/ocu`、`~/.local/bin/ocu` 和 `~/.cache/ocu`。
 
-如果 `PATH` 上的 `ocu` 不是 axline（`ocu --version` 的输出不以 `axline` 开头），还在调用 `ocu` 的配置会跑到别的程序上，按上面的步骤迁移。
+如果 `PATH` 上的 `ocu` 不是 axline（`ocu --version` 的输出不以 `axline` 开头），还在调用 `ocu` 的配置会跑到别的程序上，按上面的步骤迁移。`axline doctor` 和 `axline setup` 遇到这样的 `ocu` 会给出警告，setup 还会列出调用它的条目；这些条目它不动，因为它们可能本来就是给那个程序用的。
 
 ## MCP
+
+**agent 里没有 axline 的工具。** 这个客户端里没注册服务，或者注册之后还没重启。`axline setup` 列出各个客户端，以及每个是否接好了 axline；`axline setup <客户端>` 把它加上。然后开一个新会话（命令行 agent），或者退出再重新打开应用（Claude Desktop、Cursor）。
+
+**配置里跑的是另一个 axline。** 如果某个客户端的条目写的是别的二进制，比如换成 Homebrew 之后的旧安装，`axline setup` 会显示 `axline runs <路径>`。用你想要的那个 axline 运行 `axline setup <客户端>`；它打印的头几行（`axline doctor` 里也有）说明了是哪个二进制。
+
+**setup 说配置文件 "does not parse"。** 读不全的文件它从不改写。把它指出的那一行改好，或者把文件挪开让 setup 新建一个，再跑一次。条目的写法它改不了时（比如 TOML 的内联表），它会说明要手动改什么。
 
 **没有 `click_visual`、`read_visual` 或 `run_task`。** 这几个工具要设了对应的 key 才会出现。GUI 应用拿不到你 shell 里的变量，服务会尽量从登录 shell 借（见 [GUI 应用里的模型 key](mcp.zh-CN.md#gui-应用里的模型-key)）。如果你的 key 设在登录 shell 读不到的地方，就写进服务的 `env` 配置。
 
@@ -93,6 +99,12 @@ MCP 工具名（`observe`、`act`……）和屏幕格式都没变。
 | `no app named …` | macOS 按这个名字找不到应用 | 用应用在「应用程序」文件夹里的名字 |
 | `not clicked: … is at its position` | 这个元素需要真实点击，但它被别的窗口、表单、弹出框或菜单挡住了，或者滚出了可见区域。什么也没发送 | 关掉或回应挡住它的东西，或者把元素滚动到可见处，再重新 observe |
 | `press failed (accessibility error …), but it may still have reached the app` | 应用对按下操作回了一个错误，但这个错误说明不了它有没有执行，所以没有改用点击 | 先 observe 再决定要不要重试，免得按两次 |
+| `refused: keyboard focus is in a password field` | 密码框有焦点时，发了不带 `ref` 的 `type`。什么也没输入 | 传密码框的 ref，或者先按一下你真正要输入的那个输入框 |
+| `refused: … locks the screen`（或退出登录、打开“强制退出”窗口、清倒废纸篓） | 系统快捷键、带这种快捷键的菜单项，或苹果菜单里的睡眠、重新启动、关机、锁定屏幕、退出登录。什么也没发送 | 换个办法达到目的。确实需要的话，设置 `AXLINE_ALLOW_SYSTEM_KEYS=1`（[配置](configuration.zh-CN.md#安全)） |
+| `refused: … is on the user's list of apps axline must not use` | 这个应用在 `AXLINE_DENY_APPS` 里。什么也没读取、没发送 | 如果要让 axline 用它，从列表里去掉 |
+| `refused: … is a system process` / `… runs only in the background` | 从不操作 `loginwindow` 和 `WindowServer`；没有程序坞图标的应用不能被观察 | 换一个有程序坞图标的应用 |
+| `unknown modifier "…"` | 组合键里有 `cmd`、`shift`、`option`（`alt`）、`ctrl` 以外的修饰键名。什么也没发送 | 只用这几个名字 |
+| `… quit: it is no longer running` | 通过 MCP 使用时，正在操作的应用退出了（比如按了 `cmd+q`）；下面给的是现在最前面的应用 | observe 接下来要用的应用 |
 
 ## 已知限制
 

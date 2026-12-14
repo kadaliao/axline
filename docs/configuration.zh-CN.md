@@ -13,6 +13,7 @@ axline 用环境变量配置。`axline doctor` 会检查哪些 key 能用，并�
 - [视觉模型](#视觉模型)
 - [动作缓存](#动作缓存)
 - [helper 与 MCP 服务](#helper-与-mcp-服务)
+- [安全](#安全)
 - [安装与调试](#安装与调试)
 
 ## 规划模型
@@ -91,6 +92,15 @@ axline 用环境变量配置。`axline doctor` 会检查哪些 key 能用，并�
 | `AXLINE_MAC_BIN` | `axline` 旁边，找不到就用 `mac/.build/release/axline-mac` | `axline-mac` helper 的路径 |
 | `AXLINE_CALL_TIMEOUT_MS` | `20000` | 等 helper 回应单个请求的最长时间 |
 | `AXLINE_SHELL_ENV` | 开 | 设为 `0` 时，MCP 服务不再从登录 shell 借 key |
+
+## 安全
+
+helper 启动时读取这些变量，改完要重启 MCP 宿主或重新运行命令。axline 自己会拒绝哪些操作，见[拒绝的操作](concepts.zh-CN.md#拒绝的操作)。
+
+| 变量 | 默认值 | 含义 |
+| --- | --- | --- |
+| `AXLINE_DENY_APPS` | – | axline 绝不读取、绝不操作的应用，用逗号分隔：写程序坞里显示的名字或 bundle id，整体匹配，不分大小写。例如 `1Password,Keychain Access,com.apple.Passwords` |
+| `AXLINE_ALLOW_SYSTEM_KEYS` | 关 | 设为 `1` 时，`key` 和 `menu` 可以发出锁屏、退出登录、打开“强制退出”、清倒废纸篓、睡眠、重新启动或关机的快捷键和菜单项。只在任务确实需要这一步时设置 |
 
 ## 安装与调试
 

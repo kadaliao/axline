@@ -127,14 +127,25 @@ export class T {
   }
   /** Setup through the fixture's own hook (focus a field), not through the helper. */
   hook(req: object) { return this.fixture.call(req); }
-  /** The action under test, watched for focus and pointer changes. */
-  async act(action: object): Promise<any> {
-    await this.fixture.call({ cmd: "watch", helper: this.helper.proc.pid });
+  /** The action under test, watched for focus and pointer changes; `via` another helper than the runner's. */
+  async act(action: object, via: Lines = this.helper): Promise<any> {
+    await this.fixture.call({ cmd: "watch", helper: via.proc.pid });
     this.watching = true;
     this.logAt = logLines().length;
     this.action = action;
-    this.reply = await this.raw({ cmd: "act", ...action });
+    this.reply = await via.call({ cmd: "act", ...action }, 20000);
+    if (verbose) console.log("    reply:", JSON.stringify(this.reply));
     return this.reply;
+  }
+  /**
+   * A helper process of its own, started with extra settings (AXLINE_DENY_APPS, AXLINE_ALLOW_SYSTEM_KEYS, ...), which
+   * the helper reads once at start. Same binary and overlay setting as the runner's; it has observed nothing yet.
+   * Closed when the test ends.
+   */
+  helperWith(env: Record<string, string>): Lines {
+    const h = new Lines("axline-mac (own settings)", helperBin, { TMPDIR: runDir + "/", ...(overlay ? {} : { AXLINE_OVERLAY: "0" }), ...env });
+    this.drivers.push(h);
+    return h;
   }
   /** Core code under test that drives the helper itself (a wait), watched like act; `action` labels it. */
   async during(action: object, run: () => Promise<any>): Promise<any> {

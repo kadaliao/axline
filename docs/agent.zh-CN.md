@@ -105,7 +105,8 @@ Jev 是 [TypeSafe](https://typesafe.ai) 的分类模型。规划模型回答之�
   （一个参数，比如备忘录的内容或一个名字），这条记录会保留这个 expect。
   重放后这段文字出现在屏幕上，就不调用任何模型直接结束。
   从旧屏幕上读出来的结果、数量或标题永远不会被重放，由规划模型来检查。
-- **不缓存的情况。** 读取内容的运行（`find_text`、`read_visual`、`note`），因为结果会变。
+- **不缓存的情况。** 读取内容的运行（`find_text`、`read_visual`、`note`），因为结果会变；
+  往密码框里输入过的运行，免得密码写到磁盘上。agent 的日志和步骤记录里，这段文字显示为 `(redacted)`。
 
 `axline cache` 列出所有记录及其命中次数；`axline cache clear` 删除它们。`AXLINE_CACHE=0` 关闭缓存，
 `AXLINE_CACHE_FILE` 改变它的位置。基准测试默认关闭缓存，除非设置 `AXLINE_CACHE=1`。

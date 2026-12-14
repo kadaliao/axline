@@ -1,7 +1,7 @@
 // Act replies (what changed) and settling, without a helper.
 import { beforeEach, describe as group, expect, test } from "bun:test";
 import type { Element, Observation } from "./driver.ts";
-import { actReply, describe, FULL_AFTER, gapAfter, NOT_MET, runSteps, runWait, settle, shape, waitFor, waits } from "./screen.ts";
+import { actReply, describe, FULL_AFTER, gapAfter, NOT_MET, quitLine, readFollowing, REDACTED, redactStep, runSteps, runWait, settle, shape, waitFor, waits } from "./screen.ts";
 
 const el = (ref: string, role: string, label: string, more: Partial<Element> = {}): Element => ({ ref, role, label, ...more });
 const scr = (els: Element[], window = "计算器", window_id = 7, app = "计算器"): Observation => ({ app, window, window_id, elements: els });
@@ -339,5 +339,40 @@ app: 预览 | window: 报告`);
     expect(log).toEqual(["run wait nope"]);
     expect(stop.results).toHaveLength(1);
     expect(stop.results[0]).toMatchObject({ met: false, note: NOT_MET });
+  });
+});
+
+group("password fields and apps that quit", () => {
+  const rest = ["Sign in", "Forgot password?", "Create account", "Help"].map((l, i) => el(`e${i + 3}`, "Button", l));
+  const login = scr([el("e1", "TextField", "User name"), el("e2", "SecureTextField", "Password", { state: ["filled"] }), ...rest], "Sign in", 3, "Bank");
+
+  test("redactStep blanks only what goes into a password field", () => {
+    expect(redactStep({ action: "type", ref: "e2", text: "hunter2" }, login)).toEqual({ action: "type", ref: "e2", text: REDACTED });
+    expect(redactStep({ action: "set_value", ref: "e2", text: "hunter2" }, login).text).toBe(REDACTED);
+    const name = { action: "type", ref: "e1", text: "alice" };
+    expect(redactStep(name, login)).toBe(name);  // the same object: callers compare to see whether anything was blanked
+    expect(redactStep({ action: "type", text: "hello" }, login).text).toBe("hello");  // no ref: the helper refuses a password field
+    expect(redactStep({ action: "type", ref: "e2", text: "x" }, undefined).text).toBe("x");
+    expect(redactStep({ action: "press", ref: "e2" }, login)).toEqual({ action: "press", ref: "e2" });
+  });
+
+  test("a password field shows in a change reply as filled, with no value", () => {
+    const empty = scr([el("e1", "TextField", "User name"), el("e2", "SecureTextField", "Password"), ...rest], "Sign in", 3, "Bank");
+    const r = describe(empty, login);
+    expect(r.kind).toBe("diff");
+    expect(r.text).toContain('~ e2 SecureTextField "Password" [filled]   (was: SecureTextField "Password")');
+  });
+
+  test("readFollowing: an app that quit is followed to the app in front, and named", async () => {
+    const reads: (string | undefined)[] = [];
+    const finder = scr([el("e1", "Row", "Documents")], "Recents", 9, "Finder");
+    const observe = async (app?: string) => { reads.push(app); return app === "TextEdit" ? { app: "", window: "", elements: [], error: "app not running: TextEdit" } : finder; };
+    const r = await readFollowing(observe, "TextEdit", true);
+    expect(r).toEqual({ obs: finder, quit: "TextEdit" });
+    expect(reads).toEqual(["TextEdit", undefined]);
+    expect(quitLine("TextEdit", r.obs)).toBe("TextEdit quit: it is no longer running. The screen below is Finder, the app now in front.");
+    expect((await readFollowing(observe, undefined, true)).quit).toBeUndefined();  // frontmost mode: nothing to follow
+    const locked = async () => ({ app: "", window: "", elements: [], error: "the screen is locked" });
+    expect(await readFollowing(locked, "TextEdit", true)).toEqual({ obs: await locked() });  // other errors are passed on
   });
 });

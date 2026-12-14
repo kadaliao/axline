@@ -10,7 +10,8 @@ import type { Shot } from "./vision.ts";
  * One listed element. Refs are stable: the same element keeps its ref across observes (in apps that keep their
  * element objects), and a ref is never reused for another element. Only refs from the latest observe can be acted on.
  * value: what a titled field, pop-up button or slider holds, when it differs from the label.
- * state: any of "checked", "mixed", "selected", "disabled" (absent = unchecked / unselected / enabled).
+ * state: any of "checked", "mixed", "selected", "disabled" (absent = unchecked / unselected / enabled), and "filled" on a
+ * password field (role SecureTextField) that holds text. A password field never has a value.
  */
 export type Element = { ref: string; role: string; label: string; f?: [number, number, number, number]; value?: string; state?: string[] };
 /**

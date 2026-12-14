@@ -14,16 +14,46 @@ view of a Mac app and a way to act on it. The core tools need no model key.
 
 ## Connect your agent
 
+```sh
+axline setup                # the clients setup knows, whether each is installed and has axline
+axline setup <client>       # claude-code, codex, opencode, cursor, claude-desktop or gemini
+```
+
+`axline setup <client>` registers the axline that runs it: for Homebrew the stable
+`/opt/homebrew/opt/axline/bin/axline`, not the versioned Cellar path behind it; from a
+checkout, `bun` and the checkout's `core/src/mcp.ts`. It shows what will change and asks
+first; `--yes` skips the question.
+
+| Client | What setup does |
+| --- | --- |
+| Claude Code | Runs `claude mcp add -s user axline -- <path> mcp`. `--scope local` or `--scope project` picks another scope. When axline is there with another path, it runs `claude mcp remove` first |
+| Codex | Writes `[mcp_servers.axline]` in `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) |
+| opencode | Writes the global config, `~/.config/opencode/opencode.json` or `opencode.jsonc` (under `$XDG_CONFIG_HOME` if set), under `mcp.servers` or 1.x's `mcp`, whichever the file uses |
+| Cursor | Writes `mcpServers.axline` in `~/.cursor/mcp.json` |
+| Claude Desktop | Writes `mcpServers.axline` in `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Gemini CLI | Writes `mcpServers.axline` in `~/.gemini/settings.json` (or under `$GEMINI_CLI_HOME`) |
+
+Only the axline entry's command and arguments change. Its `env` and everything else in
+the file stay as they were, comments included, and the old file is kept next to it as
+`<file>.axline-<time>.bak`. A file that doesn't parse is left alone. Setup prints the
+names of environment variables, never their values. Run it again after moving axline
+(from the installer to Homebrew, say); when nothing needs to change it writes nothing.
+An entry under the old names `ocu` or `open-computer-use` that runs axline is renamed to
+`axline`; one that runs another program is left alone, and setup says so. Then restart
+the client, and grant it Accessibility as described under [permissions](#permissions).
+
+### By hand
+
 The examples use the release install path, `~/.local/share/axline/axline`. JSON and TOML
 configs need the full path, so replace `/Users/you` with your home folder. To run a
 source checkout instead, use `bun` as the command and `/path/to/axline/core/src/mcp.ts`
 as the only argument. A config written for ocu (`~/.local/share/ocu/ocu`) keeps working;
 see [moving from ocu](troubleshooting.md#moving-from-ocu-to-axline) to update it.
 
-**Claude Code**
+**Claude Code** (`-s user`: in every project, not just the current folder)
 
 ```sh
-claude mcp add axline -- ~/.local/share/axline/axline mcp
+claude mcp add -s user axline -- ~/.local/share/axline/axline mcp
 ```
 
 **Codex** (`~/.codex/config.toml`)
@@ -34,16 +64,18 @@ command = "/Users/you/.local/share/axline/axline"
 args = ["mcp"]
 ```
 
-**opencode** 2.x
+**opencode**
 
 ```sh
-opencode mcp add axline --global -- ~/.local/share/axline/axline mcp
+opencode mcp add axline --global -- ~/.local/share/axline/axline mcp   # 2.x
+opencode mcp add axline -- ~/.local/share/axline/axline mcp            # 1.x
 opencode mcp list
 ```
 
 That adds the server to your global config, `~/.config/opencode/opencode.json` (or
-`opencode.jsonc`, if that is the file you have), and prints the path. Leave out
-`--global` to add it to the current project only. By hand, in the same file:
+`opencode.jsonc`, if that is the file you have), and prints the path. In 2.x, leaving out
+`--global` adds it to the current project only; 1.x has no `--global` and always writes
+the global config. By hand, in the same file:
 
 ```json
 {
@@ -65,8 +97,9 @@ The command and its arguments are one array, and settings go in `"environment"`,
 by default; add `"codemode": false` to the server if its tools misbehave. See opencode's
 [MCP servers](https://opencode.ai/docs/mcp-servers/) page.
 
-**Cursor, Claude Desktop and other JSON configs** (`~/.cursor/mcp.json`,
-`~/Library/Application Support/Claude/claude_desktop_config.json`, …)
+**Cursor, Claude Desktop, Gemini CLI and other JSON configs** (`~/.cursor/mcp.json`,
+`~/Library/Application Support/Claude/claude_desktop_config.json`,
+`~/.gemini/settings.json`, …)
 
 ```json
 {

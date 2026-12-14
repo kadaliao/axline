@@ -10,9 +10,37 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 - 支持 Intel Mac：每个版本都有 Apple 芯片用的压缩包（`macos-arm64`）和 Intel 用的（`macos-x86_64`），外加一个 `checksums.txt`。Homebrew 的 formula 从这一版起两种芯片都支持。Intel 版是交叉编译的，在 Rosetta 下检查过，没有在 Intel Mac 上跑过。
 - 发布改由工作流构建：推送 tag 后跑 CI 的检查，留下一个草稿 Release 由维护者发布。`scripts/release.sh` 在维护者的 Mac 上也能构建同样的两个压缩包。见[发布流程](docs/releasing.zh-CN.md)。
+- `AXLINE_DENY_APPS`：axline 绝不读取、绝不操作的应用，写名字或 bundle id，用于密码管理器和银行应用。对这些应用的
+  `observe`、`open_app`、`open_url`，还没观察任何应用时的输入，以及落在它们窗口上的 `click_at` 和 `scroll` 都会被拒绝。
+- `AXLINE_ALLOW_SYSTEM_KEYS=1` 放行“变更”里列出的快捷键和菜单项，留给确实需要这一步的任务。
+- 通过 MCP 使用时，正在操作的应用退出后，回复会写明 `<app> quit: it is no longer running`，
+  不再把下一个应用的屏幕当成什么都没发生一样给出来。
+- `axline setup <客户端>` 把 MCP 服务注册到 Claude Code、Codex、opencode、Cursor、Claude Desktop 或 Gemini CLI，
+  写的是正在运行它的这个 axline 的路径（Homebrew 装的写稳定的 `/opt/homebrew/opt/axline/bin/axline`）。
+  它只改自己那一项，保留注释，先备份文件，问过再写，还会把本工具旧的 `ocu` 条目改名。不带参数的
+  `axline setup` 列出各个客户端，以及每个是否接好了 axline。见 [MCP 接入](docs/mcp.zh-CN.md#接入你的-agent)。
+- `axline guide` 打印给 agent 看的使用指南：MCP 服务的说明（和服务用的是同一份文字），再加上接入和排错。
+- 一个 agent skill，`skills/axline/SKILL.md`，它找到二进制，再加载 `axline guide`：
+  `npx skills add kadaliao/axline --skill axline`。
+- `axline doctor` 和 `axline setup` 会说明跑的是哪个二进制；`PATH` 上的 `ocu` 是别的程序时给出警告。
+
+### 变更
+
+- 密码框列为 `SecureTextField`，框里有文字时标 `[filled]`，从不带值。以前它们列为 `TextField`，
+  值是每个输入字符对应一个掩码字符，等于泄露了密码长度，`find_text` 也能搜到。
+- 密码框有焦点时，不带 `ref` 的 `type` 会被拒绝：只有用 ref 指名才会往密码框里输入。带 ref 时只用键盘输入。
+- `key` 拒绝锁屏（`ctrl+cmd+q`）、退出登录（`shift+cmd+q`）、打开“强制退出”（`option+cmd+escape`）
+  和清倒废纸篓（`shift+cmd+delete`）的快捷键，多按修饰键也一样。`cmd+q` 仍然允许。`menu`、对已打开菜单里某一项的
+  `press`，以及点在这种菜单项上的 `click_at`，会拒绝带这些快捷键的菜单项（任何语言），以及苹果菜单里的睡眠、
+  重新启动、关机、锁定屏幕和退出登录；其中重新启动和关机有隐藏的替代项，会不经确认直接执行。
+- 组合键里有不认识的修饰键名（`fn+cmd+q`）时会报错。以前会去掉这个修饰键照样发出去。
+- `observe` `loginwindow` 或 `WindowServer` 时会说明它们是系统进程；observe 没有程序坞图标的应用时会说明它只在后台运行，
+  不再说 “app not running”。
+- 内置 agent 往密码框里输入的内容，在它的日志和步骤记录里会被抹掉，这样的运行也不进缓存。
 
 ### 修复
 
+- 对已打开菜单里的菜单项使用 `click_at` 时，点到的就是这个菜单项。以前如果要先把窗口提到前面，菜单会被关掉，点击落在菜单下面的窗口上。
 - 发布版的 `axline` 重新只要求 macOS 13，和 README 说的一致。0.7.1 和 0.8.0 的 arm64 版（只查了这两个）要求 macOS 26，因为它们用的 Bun 运行时取自构建机上的 Bun（Homebrew 按 macOS 26 编译的）；helper 不受影响。现在发布版用 Bun 官方发布的运行时，哪个可执行文件要求的 macOS 比 helper 新，构建就会停下。
 - `install.sh` 遇到本身是链接、指向别处的目录时不再动它。把 `~/.local/share/ocu` 链接到 Homebrew 那份安装的机器上，0.8.0 的安装脚本会把 Homebrew 目录里的文件换成链接；现在它会说明这个目录由别处管理，`~/.local/share/axline` 是这种链接时也拒绝往里安装。
 
