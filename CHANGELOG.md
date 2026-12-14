@@ -9,6 +9,14 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Added
+
+- End-to-end tests for the helper: `bun tests/e2e/run.ts` drives a fixture app with one
+  of each control and checks what the app saw after every action, plus whether the
+  action took focus or moved the pointer. What the helper can't do yet is marked as an
+  expected failure, with the plan that fixes it. See
+  [contributing](CONTRIBUTING.md#end-to-end-tests).
+
 ## [0.7.1] - 2026-11-16
 
 A fix for `open`, a Homebrew formula, and the comparison with agent-desktop run again:

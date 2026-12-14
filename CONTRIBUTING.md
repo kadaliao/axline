@@ -55,8 +55,9 @@ bun test               # unit tests, a few seconds, no permissions needed
 bun run typecheck      # tsc --noEmit
 ```
 
-**Helper changes:** rebuild with `swift build -c release` in `mac/`, then try the change
-on real apps with `bun src/cli.ts observe <app>`.
+**Helper changes:** rebuild with `swift build -c release` in `mac/`, run the
+[end-to-end tests](#end-to-end-tests), then try the change on real apps with
+`bun src/cli.ts observe <app>`.
 
 **Behavior and speed changes** need a benchmark on a real Mac (see
 [benchmarks](docs/benchmarks.md)):
@@ -70,6 +71,33 @@ bun bench/mcp-perf.ts after         # MCP timing and reply size, if you touched 
 
 Run the same commands on `master` first, so you can compare. Put the before and after
 numbers in the pull request.
+
+### End-to-end tests
+
+`tests/e2e/run.ts` checks the helper against a fixture app in `tests/fixture/`: a small
+AppKit app (bundle id `dev.ocu.fixture`) with one of each control ocu has to handle, from
+buttons and tables to a sheet, a modal alert, a popover and a web view showing a local
+page. Every control writes what happened to it to a log, so a test fails when the app
+didn't see the action, not only when the screen didn't change.
+
+```sh
+bun tests/e2e/run.ts              # from the repository root; builds the helper and the fixture
+bun tests/e2e/run.ts press menu   # only the tests whose names contain one of the words
+```
+
+- It drives a real window, so the terminal needs Accessibility (as for `observe`) and the
+  screen must be unlocked. It takes about 40 seconds and takes focus now and then. Before
+  each test it waits until the keyboard and mouse have been idle for 3 seconds, so text it
+  types can't land in an app you have just switched to. It only acts on the fixture, and
+  stops if another window covers it.
+- Each test starts from a reset fixture that is not the frontmost app. After each test,
+  the columns show how the action was delivered and whether it took focus or moved the
+  pointer.
+- `xfail` marks something the helper can't do yet, with the plan that should fix it. An
+  unexpected pass (`XPASS`) means a fix landed: remove the mark in `tests/e2e/cases.ts`.
+- It exits with 0 when nothing failed, 1 on a failure or an unexpected pass, and 2 when it
+  couldn't run (no permission, a locked screen, a window over the fixture).
+- It isn't part of `bun test`, which has to run without permissions.
 
 ## Conventions
 

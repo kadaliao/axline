@@ -6,6 +6,10 @@ open-computer-use 的重要改动都记在这里。格式参照 [Keep a Changelo
 
 ## [未发布]
 
+### 新增
+
+- helper 的端到端测试：`bun tests/e2e/run.ts` 操作一个夹具应用，每种控件都有一个；每次操作后检查应用实际收到了什么，以及这次操作有没有抢焦点、有没有动指针。helper 现在还做不到的事标成预期失败，并写明由哪个计划来修。详见[参与贡献](CONTRIBUTING.zh-CN.md#端到端测试)。
+
 ## [0.7.1] - 2026-11-16
 
 修了 `open` 的一个问题，加了 Homebrew formula，并重跑了和 agent-desktop 的对比：同一个模型跑同样的四个任务，ocu 用了 84 秒、29 次工具调用、27 万输入 token，agent-desktop 用了 173 秒、73 次调用、214.5 万 token。详见[基准测试](docs/benchmarks.zh-CN.md#和-agent-desktop-对比)。

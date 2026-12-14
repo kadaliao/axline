@@ -45,7 +45,7 @@ bun test               # 单元测试，几秒钟，不需要任何权限
 bun run typecheck      # tsc --noEmit
 ```
 
-**改了 helper：** 在 `mac/` 里用 `swift build -c release` 重新构建，再用 `bun src/cli.ts observe <应用>` 在真实应用上试。
+**改了 helper：** 在 `mac/` 里用 `swift build -c release` 重新构建，跑一遍[端到端测试](#端到端测试)，再用 `bun src/cli.ts observe <应用>` 在真实应用上试。
 
 **改了行为或速度**，要在真实的 Mac 上跑基准测试（见[基准测试](docs/benchmarks.zh-CN.md)）：
 
@@ -57,6 +57,21 @@ bun bench/mcp-perf.ts after         # 改了回复的话，测 MCP 耗时和回�
 ```
 
 先在 `master` 上跑一遍同样的命令，方便对比。把改动前后的数字写进 PR。
+
+### 端到端测试
+
+`tests/e2e/run.ts` 拿 `tests/fixture/` 里的夹具应用来检查 helper。夹具是个小小的 AppKit 应用（bundle id `dev.ocu.fixture`），ocu 要对付的控件每样都有一个，从按钮、表格到表单（sheet）、模态提示框、弹出框，还有一个显示本地网页的 web view。每个控件都把自己被做了什么写进日志，所以应用没收到操作时测试就会失败，而不只是看屏幕有没有变。
+
+```sh
+bun tests/e2e/run.ts              # 在仓库根目录运行；会构建 helper 和夹具
+bun tests/e2e/run.ts press menu   # 只跑名字里含这些词之一的测试
+```
+
+- 它操作的是真实窗口，所以终端需要辅助功能权限（和 `observe` 一样），屏幕也不能锁着。跑一遍大约 40 秒，中间不时会抢走焦点。每个测试开始前，它会等键盘和鼠标闲置 3 秒，免得它输入的文字落进你刚切过去的应用。它只操作夹具；如果有别的窗口挡住夹具，就停下来。
+- 每个测试都从重置过、而且不在最前面的夹具开始。每个测试后面的几列显示操作是怎么送达的，有没有抢焦点、有没有动指针。
+- `xfail` 标的是 helper 现在还做不到的事，并写明应该由哪个计划来修。出现意外通过（`XPASS`）说明修复已经合进来了：去 `tests/e2e/cases.ts` 里把标记删掉。
+- 没有失败时退出码是 0；有失败或意外通过时是 1；跑不起来（没权限、屏幕锁着、有窗口挡住夹具）时是 2。
+- 它不在 `bun test` 里，因为 `bun test` 必须在没有任何权限时也能跑。
 
 ## 约定
 
