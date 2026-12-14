@@ -516,7 +516,13 @@ func buildMenus() {
   handler.markItem = item("Toggle Mark", #selector(Handler.mark(_:)), "j", [.command, .shift])
   let disabled = item("Unavailable", nil)
   disabled.isEnabled = false
-  top("Actions", [item("Ping", #selector(Handler.ping(_:)), "k"), handler.markItem, moreItem, disabled])
+  // Stand-ins for system menu items, with their shortcuts: Finder's Empty Trash (shift+cmd+delete) and the Apple menu's
+  // Lock Screen (ctrl+cmd+q), titled in Chinese because the helper must refuse them by shortcut, whatever the language.
+  // Pressing these only logs, so the suite can also press them through the override. Nobody sends their keys: the
+  // system would take ctrl+cmd+q before the app.
+  let emptyBin = item("Empty Bin", #selector(Handler.ping(_:)), "\u{8}", [.command, .shift])
+  let lock = item("锁定屏幕", #selector(Handler.ping(_:)), "q", [.command, .control])
+  top("Actions", [item("Ping", #selector(Handler.ping(_:)), "k"), handler.markItem, moreItem, disabled, emptyBin, lock])
   NSApp.mainMenu = bar
 }
 

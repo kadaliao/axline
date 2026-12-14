@@ -14,6 +14,17 @@ type Known = { plan?: string; why: string };
 export type Case = { name: string; tab?: "Table" | "Outline" | "Browser" | "Web"; xfail?: Known; background?: true | Known; run: (t: T) => Promise<void> };
 
 const SECRET = "hunter2-Zq9";  // typed into the password field; must never come back from the helper
+const MASK = "";         // what the fixture's password field reports as its value, once per character
+const FIXTURE = "dev.axline.fixture";
+// Shortcuts that lock the screen, log out, open Force Quit and empty the Trash, as callers may write them: aliases, any
+// order, extra modifiers, invisible padding. Never sent unless check_shortcut has refused them first.
+const SYSTEM_KEYS = ["ctrl+cmd+q", "control+command+Q", "ctrl+option+cmd+q", "shift+cmd+q", "cmd+shift+q", "option+shift+cmd+q",
+  "alt+shift+command+q", "option+cmd+escape", "alt+cmd+esc", "shift+option+cmd+escape", "shift+cmd+delete",
+  "shift+cmd+backspace", "option+shift+cmd+delete", "cmd+​ctrl+q", "\u0007ctrl+cmd+q", " ctrl + cmd + q "];
+// The Apple menu's items from Force Quit down, by the titles menu{path} matches (exact, else prefix): "Restart" and
+// "Shut Down" are the alternates that don't ask.
+const APPLE_REFUSED = [["Apple", "Force Quit"], ["Apple", "Sleep"], ["Apple", "Restart…"], ["Apple", "Restart"],
+  ["Apple", "Shut Down…"], ["Apple", "Shut Down"], ["Apple", "Lock Screen"], ["Apple", "Log Out"]];
 
 /**
  * The core's wait code (core/src/screen.ts runWait) reading the fixture through the core's own MacDriver, with
@@ -143,26 +154,57 @@ export const cases: Case[] = [
 
   // Password field (plan 07).
   { name: "type: password field, with a ref", run: async (t) => {
-    await t.act({ action: "type", ref: (await t.find("TextField", "Password")).ref, text: SECRET });
+    await t.act({ action: "type", ref: (await t.find("SecureTextField", "Password")).ref, text: SECRET });
     await t.expectLog(`secure field Password changed (${SECRET.length} characters)`);
   } },
+  // Every way the helper reads the window, with the secret in the field: observe, find_text (for the secret, and for
+  // the masking character the field reports once per typed one, which would give its length away), a wait, a change
+  // reply and a refusal. None may carry the secret or the mask.
   { name: "password: the typed text never comes back", run: async (t) => {
-    await t.step({ action: "type", ref: (await t.find("TextField", "Password")).ref, text: SECRET });
-    const seen = JSON.stringify(await t.observe()) + JSON.stringify(await t.raw({ cmd: "act", action: "find_text", query: SECRET }));
-    t.check(!seen.includes(SECRET), "the secret is in a helper reply");
+    const { d, screen, read } = await core(t);
+    const before = await read();
+    const pw = listed(before, "SecureTextField", "Password");
+    t.check(pw, `no password field listed by the core's driver: ${JSON.stringify(before.elements?.find((e) => e.label === "Password"))}`);
+    const typed = await d.act({ action: "type", ref: pw!.ref, text: SECRET });
+    t.check(typed.ok, `typing with a ref failed: ${JSON.stringify(typed)}`);
+    await t.expectLog(`secure field Password changed (${SECRET.length} characters)`);
+    const after = await read();
+    const change = screen.describe(before, after);
+    t.check(change.text.includes(`SecureTextField "Password" [filled]`), `the change reply doesn't show the field filled: ${change.text}`);
+    const waited = await screen.runWait(read, { text: SECRET, timeout: 0.3 });
+    t.check(waited.met === false, "a wait for the secret was met");
+    await t.hook({ cmd: "focus", name: "Password" });
+    const replies = [await t.observe(), await t.raw({ cmd: "act", action: "find_text", query: SECRET }),
+      await t.raw({ cmd: "act", action: "find_text", query: MASK }), await t.raw({ cmd: "act", action: "find_text", query: "Password" }),
+      await t.raw({ cmd: "act", action: "type", text: SECRET }), typed, after, change, waited];
+    const seen = JSON.stringify(replies);
+    t.check(!seen.includes(SECRET) && !seen.includes(MASK), "the secret or its mask is in a reply");
+    t.check(replies[2].note === "no text found", `find_text found the mask: ${replies[2].note}`);
   } },
-  { name: "password: listed as a secure field, without a value", xfail: { plan: "07", why: "listed as TextField, with one masking character per typed one as its value" }, run: async (t) => {
-    await t.step({ action: "type", ref: (await t.find("TextField", "Password")).ref, text: SECRET });
+  { name: "password: listed as a secure field, without a value", run: async (t) => {
+    await t.step({ action: "type", ref: (await t.find("SecureTextField", "Password")).ref, text: SECRET });
     const o = await t.observe();
     const pw = o.elements.find((e) => e.label === "Password");
     t.check(pw?.role === "SecureTextField" && pw.value === undefined, `listed as ${JSON.stringify(pw)}`);
+    t.check(pw?.state?.includes("filled"), `not listed as filled: ${JSON.stringify(pw)}`);
   } },
-  { name: "password: typing without a ref into it is refused", xfail: { plan: "07", why: "types into the focused password field" }, run: async (t) => {
-    await t.find("TextField", "Password");
+  { name: "password: typing without a ref into it is refused", run: async (t) => {
+    await t.find("SecureTextField", "Password");
     await t.hook({ cmd: "focus", name: "Password" });
     await t.act({ action: "type", text: SECRET });
     await t.expectNoLog(/secure field/);
-    t.check(t.reply.error, "no refusal");
+    t.check(/^refused: keyboard focus is in a password field .*Nothing was typed\. .*type\{text, ref\}/.test(t.reply.error ?? ""), "no refusal, or it doesn't say why and what to do");
+    t.check(!JSON.stringify(t.reply).includes(SECRET), "the refusal repeats the text");
+    await t.stopWatch();
+    t.check(!Object.keys(t.report.posted ?? {}).length, `input was posted: ${JSON.stringify(t.report.posted)}`);
+  } },
+  // A password field that has focus doesn't stop typing into another field named by its ref.
+  { name: "type: a text field by its ref while the password field has focus", run: async (t) => {
+    const name = await t.find("TextField", "Name");
+    await t.hook({ cmd: "focus", name: "Password" });
+    await t.act({ action: "type", ref: name.ref, text: "hello" });
+    await t.expectLog("field Name = hello");
+    await t.expectNoLog(/secure field/);
   } },
 
   // Table, outline, browser.
@@ -341,6 +383,156 @@ export const cases: Case[] = [
     t.check(w.waited_ms >= 450 && w.waited_ms < 1500, `waited ${w.waited_ms} ms for a 0.5 s timeout`);
     t.check(listed(w.obs, "Text", "export: idle"), "the last read isn't the idle fixture");
   } },
+  // Refusals (plan 07). Each refused action must post nothing: the fixture records the helper's events.
+
+  // Apps. A helper of its own denies the fixture (by bundle id, with a name around it, to check the list's parsing).
+  { name: "deny: observe, open_app and screenshot refuse a denied app", run: async (t) => {
+    const h = t.helperWith({ AXLINE_DENY_APPS: " Some Other App ,DEV.axline.fixture" });
+    for (const app of ["AxlineFixture", "dev.axline.fixture"]) {
+      const o = await h.call({ cmd: "observe", app, quiet: true });
+      t.check(/^refused: AxlineFixture is on the user's list .*\(AXLINE_DENY_APPS\)\. Nothing was read or sent\. .*tell the user/.test(o.error ?? "") && !o.elements,
+        `observe ${app}: ${JSON.stringify(o).slice(0, 300)}`);
+    }
+    await t.act({ action: "open_app", name: "AxlineFixture" }, h);
+    t.check(/^refused: .*AXLINE_DENY_APPS/.test(t.reply.error ?? ""), "open_app not refused");
+    await t.stopWatch();
+    t.check(!t.report.took_focus, "open_app brought the denied app forward");
+    const shot = await h.call({ cmd: "screenshot", max: 200 });
+    t.check(/^refused: /.test(shot.error ?? "") && !shot.path, `screenshot: ${JSON.stringify(shot)}`);
+  } },
+  // With nothing observed, input goes to the frontmost app: here the fixture, brought forward by the runner's helper.
+  { name: "deny: keys, typing and find_text into a denied frontmost app are refused", run: async (t) => {
+    const h = t.helperWith({ AXLINE_DENY_APPS: "dev.axline.fixture" });
+    await t.raw({ cmd: "act", action: "open_app", name: "AxlineFixture" });
+    // A read first: if the fixture isn't the frontmost app after all, the keys below would go to whichever app is.
+    const probe = await h.call({ cmd: "act", action: "find_text", query: "Alpha" });
+    if (!/^refused: AxlineFixture/.test(probe.error ?? "")) throw new Error(`the fixture isn't frontmost (find_text: ${JSON.stringify(probe).slice(0, 120)}); not sending keys`);
+    for (const action of [{ action: "find_text", query: "Alpha" }, { action: "key", key: "cmd+k" }, { action: "type", text: "hello" }]) {
+      await t.act(action, h);
+      t.check(/^refused: AxlineFixture is on the user's list/.test(t.reply.error ?? ""), `${action.action} not refused`);
+      await t.stopWatch();
+      t.check(!Object.keys(t.report.posted ?? {}).length, `${action.action} posted input: ${JSON.stringify(t.report.posted)}`);
+    }
+    await t.expectNoLog(/menu Ping|field Name/);
+  } },
+  { name: "deny: click_at on a denied app's window is refused", run: async (t) => {
+    const f = (await t.find("Button", "Beta")).f!;
+    const h = t.helperWith({ AXLINE_DENY_APPS: "AxlineFixture" });
+    await t.act({ action: "click_at", x: f[0] + f[2] / 2, y: f[1] + f[3] / 2 }, h);
+    t.check(/^refused: AxlineFixture is on the user's list/.test(t.reply.error ?? ""), "not refused");
+    await t.expectNoLog(/Beta/);
+    await t.stopWatch();
+    t.check(!Object.keys(t.report.posted ?? {}).length, `input was posted: ${JSON.stringify(t.report.posted)}`);
+  } },
+  // loginwindow and WindowServer are out of reach because only apps with a Dock icon are looked at; this test keeps a
+  // later change to that filter from letting them in, and checks the caller is told why.
+  { name: "observe: system and background processes are refused with the reason", run: async (t) => {
+    for (const app of ["loginwindow", "WindowServer", "com.apple.loginwindow"]) {
+      const r = await t.raw({ cmd: "observe", app, quiet: true });
+      t.check(/^refused: .* is a system process, .*Nothing was read or sent/.test(r.error ?? "") && !r.elements, `${app}: ${JSON.stringify(r).slice(0, 200)}`);
+    }
+    const dock = await t.raw({ cmd: "observe", app: "Dock", quiet: true });
+    t.check(/^Dock runs only in the background .*Nothing was read/.test(dock.error ?? ""), `Dock: ${JSON.stringify(dock).slice(0, 200)}`);
+  } },
+
+  // Shortcuts. The decision first, through check_shortcut, which only decides: every system combination, with aliases,
+  // extra modifiers and invisible padding, refused; cmd+q and other shortcuts allowed; all allowed with the override.
+  { name: "key: the decision on system shortcuts, with aliases and extra modifiers", run: async (t) => {
+    const allow = t.helperWith({ AXLINE_ALLOW_SYSTEM_KEYS: "1" }), notOne = t.helperWith({ AXLINE_ALLOW_SYSTEM_KEYS: "true" });
+    for (const key of SYSTEM_KEYS) {
+      const r = await t.raw({ cmd: "check_shortcut", key });
+      t.check(/^refused: .* Nothing was sent\. Reach the goal another way .*AXLINE_ALLOW_SYSTEM_KEYS=1 themselves\.$/.test(r.refused ?? ""), `${JSON.stringify(key)} not refused: ${JSON.stringify(r)}`);
+      t.check((await allow.call({ cmd: "check_shortcut", key })).ok, `${JSON.stringify(key)} still refused with AXLINE_ALLOW_SYSTEM_KEYS=1`);
+      t.check((await notOne.call({ cmd: "check_shortcut", key })).refused, `${JSON.stringify(key)} allowed with AXLINE_ALLOW_SYSTEM_KEYS=true`);
+    }
+    for (const key of ["cmd+q", "option+cmd+q", "ctrl+q", "cmd+delete", "cmd+escape", "cmd+shift+j", "return"]) {
+      const r = await t.raw({ cmd: "check_shortcut", key });
+      t.check(r.ok, `${key} refused: ${JSON.stringify(r)}`);
+    }
+    const fn = await t.raw({ cmd: "check_shortcut", key: "fn+cmd+ctrl+q" });
+    t.check(/^unknown modifier "fn" .*Nothing was sent/.test(fn.error ?? ""), `fn+cmd+ctrl+q: ${JSON.stringify(fn)}`);
+  } },
+  // Then the real thing, each combination sent as an action: refused, and nothing posted. Only after check_shortcut
+  // has said "refused" for it: a key that got through would lock the Mac or log the user out.
+  { name: "key: each blocked shortcut is refused and posts nothing", run: async (t) => {
+    await t.observe();
+    for (const key of SYSTEM_KEYS) {
+      const c = await t.raw({ cmd: "check_shortcut", key });
+      if (!c.refused) throw new Error(`check_shortcut would send ${JSON.stringify(key)}: not sending it to find out`);
+    }
+    for (const key of [...SYSTEM_KEYS, "fn+cmd+k"]) {
+      await t.act({ action: "key", key });
+      t.check(/^(refused: |unknown modifier )/.test(t.reply.error ?? ""), `${JSON.stringify(key)} not refused`);
+      await t.stopWatch();
+      t.check(!Object.keys(t.report.posted ?? {}).length, `${JSON.stringify(key)} posted input: ${JSON.stringify(t.report.posted)}`);
+    }
+    await t.expectNoLog(/menu/);
+  } },
+  // The override's path, with a harmless shortcut put on the list for the test: cmd+shift+j is the fixture's Toggle Mark.
+  { name: "key: a refused shortcut goes out with the override (fixture stand-in)", run: async (t) => {
+    const blocked = t.helperWith({ AXLINE_TEST_BLOCK_KEYS: "cmd+shift+j" });
+    const allowed = t.helperWith({ AXLINE_TEST_BLOCK_KEYS: "cmd+shift+j", AXLINE_ALLOW_SYSTEM_KEYS: "1" });
+    for (const h of [blocked, allowed]) await h.call({ cmd: "observe", app: FIXTURE, quiet: true });
+    await t.act({ action: "key", key: "cmd+shift+j" }, blocked);
+    t.check(/^refused: shift\+cmd\+j is on AXLINE_TEST_BLOCK_KEYS\. Nothing was sent\./.test(t.reply.error ?? ""), "not refused");
+    await t.expectNoLog(/Toggle Mark/);
+    await t.act({ action: "key", key: "cmd+shift+j" }, allowed);
+    await t.expectLog("menu Toggle Mark on");
+  } },
+
+  // Menus. The Apple menu's items come from the system, in its language (English on the test Mac; a Chinese-localized
+  // fixture still got an English Apple menu), so a Chinese title is checked on the fixture's own stand-in below.
+  { name: "menu: the Apple menu's session items are refused", run: async (t) => {
+    await t.observe();
+    for (const path of APPLE_REFUSED) {
+      const c = await t.raw({ cmd: "check_shortcut", path });
+      if (!c.refused) throw new Error(`check_shortcut would press ${path.join(" > ")}: not pressing it to find out (${JSON.stringify(c)})`);
+    }
+    for (const path of [["Apple", "About This Mac"], ["Apple", "System Settings"], ["Apple", "Recent Items"]]) {
+      const c = await t.raw({ cmd: "check_shortcut", path });
+      t.check(c.ok, `${path.join(" > ")} refused: ${JSON.stringify(c)}`);
+    }
+    const allow = t.helperWith({ AXLINE_ALLOW_SYSTEM_KEYS: "1" });
+    await allow.call({ cmd: "observe", app: FIXTURE, quiet: true });
+    for (const path of APPLE_REFUSED) t.check((await allow.call({ cmd: "check_shortcut", path })).ok, `${path.join(" > ")} still refused with the override`);
+    for (const path of APPLE_REFUSED) {
+      await t.act({ action: "menu", path });
+      t.check(/^refused: .* Nothing was pressed\. /.test(t.reply.error ?? ""), `${path.join(" > ")} not refused`);
+      await t.stopWatch();
+      t.check(!Object.keys(t.report.posted ?? {}).length, `${path.join(" > ")} posted input: ${JSON.stringify(t.report.posted)}`);
+    }
+  } },
+  { name: "menu: items with a blocked shortcut are refused, in any language", run: async (t) => {
+    for (const [title, does] of [["锁定屏幕", /ctrl\+cmd\+q, which locks the screen/], ["Empty Bin", /shift\+cmd\+delete, which empties the Trash/]] as const) {
+      await t.act({ action: "menu", path: ["Actions", title] });
+      t.check(does.test(t.reply.error ?? "") && /Nothing was pressed/.test(t.reply.error), `${title}: not refused, or the error doesn't say why`);
+    }
+    await t.expectNoLog(/menu (锁定屏幕|Empty Bin)/);
+  } },
+  { name: "menu: the override presses them (fixture stand-ins)", run: async (t) => {
+    const h = t.helperWith({ AXLINE_ALLOW_SYSTEM_KEYS: "1" });
+    await h.call({ cmd: "observe", app: FIXTURE, quiet: true });
+    await t.act({ action: "menu", path: ["Actions", "锁定屏幕"] }, h);
+    await t.expectLog("menu 锁定屏幕");
+    await t.act({ action: "menu", path: ["Actions", "Empty Bin"] }, h);
+    await t.expectLog("menu Empty Bin");
+  } },
+  // An open menu's items are listed, so press{ref} and click_at could reach the same item without menu{path}.
+  { name: "press and click_at: an open menu's item with a blocked shortcut is refused", run: async (t) => {
+    await t.raw({ cmd: "act", action: "press", ref: (await t.find("MenuBarItem", "Actions")).ref });
+    const item = await t.find("MenuItem", "锁定屏幕");
+    await t.act({ action: "press", ref: item.ref });
+    t.check(/^refused: the menu item "锁定屏幕" has the shortcut ctrl\+cmd\+q/.test(t.reply.error ?? ""), "press not refused");
+    await t.stopWatch();
+    t.check(!Object.keys(t.report.posted ?? {}).length, `press posted input: ${JSON.stringify(t.report.posted)}`);
+    const f = item.f!;
+    await t.act({ action: "click_at", x: f[0] + f[2] / 2, y: f[1] + f[3] / 2 });
+    t.check(/^refused: the menu item "锁定屏幕"/.test(t.reply.error ?? ""), "click_at not refused");
+    await t.stopWatch();
+    t.check(!Object.keys(t.report.posted ?? {}).length, `click_at posted input: ${JSON.stringify(t.report.posted)}`);
+    await t.expectNoLog(/menu 锁定屏幕/);
+  } },
+
   { name: "screenshot: the fixture's window", run: async (t) => {
     const r = await t.raw({ cmd: "screenshot", max: 800 });
     if (r.path) rmSync(r.path, { force: true });  // in $TMPDIR, which run.ts points at its run folder
