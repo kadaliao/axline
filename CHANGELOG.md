@@ -9,6 +9,13 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Fixed
+
+- `install.sh` leaves a folder alone when it is a link to somewhere else. With
+  `~/.local/share/ocu` linked to Homebrew's copy, 0.8.0's installer replaced the files
+  inside Homebrew's folder with links; it now says the folder is managed from there, and
+  refuses to install into `~/.local/share/axline` when that is such a link.
+
 ## [0.8.0] - 2026-12-14
 
 The project is renamed to axline, and setups made for `ocu` keep working. Also in this

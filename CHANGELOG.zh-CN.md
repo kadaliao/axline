@@ -6,6 +6,10 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 ## [未发布]
 
+### 修复
+
+- `install.sh` 遇到本身是链接、指向别处的目录时不再动它。把 `~/.local/share/ocu` 链接到 Homebrew 那份安装的机器上，0.8.0 的安装脚本会把 Homebrew 目录里的文件换成链接；现在它会说明这个目录由别处管理，`~/.local/share/axline` 是这种链接时也拒绝往里安装。
+
 ## [0.8.0] - 2026-12-14
 
 项目改名为 axline，原来按 `ocu` 配好的环境继续可用。这一版还有：`wait` 操作，修掉 `press` 把点击发到别处的问题，以及 helper 的端到端测试。
