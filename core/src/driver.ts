@@ -1,4 +1,4 @@
-// Talks to the ocu-mac helper over line-delimited JSON.
+// Talks to the axline-mac helper over line-delimited JSON.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -33,10 +33,10 @@ export type Action =
 
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-// Release build: ocu-mac sits next to the compiled `ocu` binary. Dev: the Swift build output.
-const besideExe = join(dirname(process.execPath), "ocu-mac");
+// Release build: axline-mac sits next to the compiled `axline` binary. Dev: the Swift build output.
+const besideExe = join(dirname(process.execPath), "axline-mac");
 export const BIN = process.env.OCU_MAC_BIN ??
-  (existsSync(besideExe) ? besideExe : fileURLToPath(new URL("../../mac/.build/release/ocu-mac", import.meta.url)));
+  (existsSync(besideExe) ? besideExe : fileURLToPath(new URL("../../mac/.build/release/axline-mac", import.meta.url)));
 
 /**
  * Refs as callers see them: the helper's number plus 100. The helper counts from e1 in list order, so on a fresh
@@ -65,7 +65,7 @@ export class MacDriver {
     });
     this.proc.stderr!.on("data", (b) => { this.stderr += b; process.stderr.write(b); });
     const fail = (why: string) => {
-      this.dead = `ocu-mac (${BIN}) ${why}${this.stderr ? `: ${this.stderr.trim()}` : ""}`;
+      this.dead = `axline-mac (${BIN}) ${why}${this.stderr ? `: ${this.stderr.trim()}` : ""}`;
       for (const p of this.pending.values()) p.rej(new Error(this.dead));
       this.pending.clear();
     };
@@ -76,7 +76,7 @@ export class MacDriver {
     if (this.dead) return Promise.reject(new Error(this.dead));
     const id = this.nextId++;
     return new Promise((res, rej) => {
-      const t = setTimeout(() => { this.pending.delete(id); rej(new Error(`ocu-mac did not answer ${JSON.stringify(req).slice(0, 60)} within ${timeoutMs / 1000}s`)); }, timeoutMs);
+      const t = setTimeout(() => { this.pending.delete(id); rej(new Error(`axline-mac did not answer ${JSON.stringify(req).slice(0, 60)} within ${timeoutMs / 1000}s`)); }, timeoutMs);
       this.pending.set(id, { res: (v) => { clearTimeout(t); res(v); }, rej: (e) => { clearTimeout(t); rej(e); } });
       this.proc.stdin!.write(JSON.stringify({ id, ...req }) + "\n");
     });

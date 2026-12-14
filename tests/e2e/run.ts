@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// End-to-end tests of the helper (ocu-mac) against the fixture app in tests/fixture. Builds both, launches the
+// End-to-end tests of the helper (axline-mac) against the fixture app in tests/fixture. Builds both, launches the
 // fixture, drives the helper directly over its JSON protocol, and after each action checks what the fixture
 // says happened to it (its event log), plus whether the action took focus or moved the pointer.
 //
@@ -19,11 +19,11 @@ import { cases, type Case, type Expect } from "./cases.ts";
 const root = resolve(import.meta.dir, "../..");
 const build = join(root, "tests/.build");
 const runDir = join(build, "run");
-const appDir = join(build, "OcuFixture.app");
-const fixtureBin = join(appDir, "Contents/MacOS/OcuFixture");
-const helperBin = process.env.OCU_MAC_BIN ?? join(root, "mac/.build/release/ocu-mac");
+const appDir = join(build, "AxlineFixture.app");
+const fixtureBin = join(appDir, "Contents/MacOS/AxlineFixture");
+const helperBin = process.env.OCU_MAC_BIN ?? join(root, "mac/.build/release/axline-mac");
 const logPath = join(runDir, "events.log");
-export const FIXTURE = "dev.ocu.fixture";
+export const FIXTURE = "dev.axline.fixture";
 
 const args = process.argv.slice(2);
 const verbose = args.includes("--verbose");
@@ -310,7 +310,7 @@ async function main() {
   writeFileSync(logPath, "");
 
   // Overlay off by default: it draws over every screen, and the test reads nothing from it.
-  const helper = new Lines("ocu-mac", helperBin, { TMPDIR: runDir + "/", ...(overlay ? {} : { OCU_OVERLAY: "0" }) });
+  const helper = new Lines("axline-mac", helperBin, { TMPDIR: runDir + "/", ...(overlay ? {} : { OCU_OVERLAY: "0" }) });
   const trust = await helper.call({ cmd: "trust" });
   if (!trust.trusted) {
     console.error("Accessibility is not granted to the app this runs in (the terminal). Grant it in System Settings >\n" +
@@ -318,7 +318,7 @@ async function main() {
     helper.close(); process.exit(2);
   }
   // CFFIXED_USER_HOME keeps the fixture's preferences and caches in the run folder, not the user's Library.
-  const fixture = new Lines("fixture", fixtureBin, { OCU_FIXTURE_LOG: logPath, CFFIXED_USER_HOME: join(runDir, "home") });
+  const fixture = new Lines("fixture", fixtureBin, { AXLINE_FIXTURE_LOG: logPath, CFFIXED_USER_HOME: join(runDir, "home") });
   const rows: Row[] = [];
   let stopped = false;
   try {

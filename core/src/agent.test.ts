@@ -10,7 +10,7 @@ import { settle, waits } from "./screen.ts";
 import type { Step } from "./policy.ts";
 
 // Never touch the user's cache; short waits so the suite runs in a few seconds.
-const dir = mkdtempSync(join(tmpdir(), "ocu-test-"));
+const dir = mkdtempSync(join(tmpdir(), "axline-test-"));
 process.env.OCU_CACHE_FILE = join(dir, "actions.json");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 beforeEach(() => { Object.assign(waits, { poll: 10, quiet: 80, quietBrowser: 80, quietStep: 80, max: 600 }); timing.turnGap = 0; });
@@ -150,7 +150,7 @@ describe("refs after a screen change", () => {
 
   test("a step whose element is still there unchanged runs in the same batch", async () => {
     const f = editor();
-    const p = planner([{ action: "type", ref: "e11", text: "ocu bold" } as Step, { action: "key", key: "cmd+a" }, press("e5")], [{ action: "done", summary: "bold" }]);
+    const p = planner([{ action: "type", ref: "e11", text: "axline bold" } as Step, { action: "key", key: "cmd+a" }, press("e5")], [{ action: "done", summary: "bold" }]);
     const r = await runTask("bold", { driver: f, decide: p.decide, noCache: true });
     expect(r.ok).toBe(true);
     expect(p.calls[0].history).toEqual([]);
@@ -263,8 +263,8 @@ describe("done with expect", () => {
       const ref = (a as { ref?: string }).ref;
       if (a.action === "type" && ref) f.el(ref)!.label += a.text;
     });
-    const p = planner([{ action: "type", ref: "e11", text: "ocu bold" } as Step, { action: "key", key: "cmd+a" }, { action: "key", key: "cmd+b" },
-      { action: "done", summary: "bold", expect: "ocu bold" }], [{ action: "done", summary: "bold" }]);
+    const p = planner([{ action: "type", ref: "e11", text: "axline bold" } as Step, { action: "key", key: "cmd+a" }, { action: "key", key: "cmd+b" },
+      { action: "done", summary: "bold", expect: "axline bold" }], [{ action: "done", summary: "bold" }]);
     const r = await runTask("type and bold", { driver: f, decide: p.decide, noCache: true });
     expect(r).toMatchObject({ ok: true, turns: 2 });
     expect(p.calls[1].history.at(-1)).toContain("not confirmed");
@@ -296,7 +296,7 @@ describe("local check: wrong done is worse than one more planner call", () => {
     expect(has("12-444", "444")).toBe(true);   // a minus between numbers is an operator, not a sign
     expect(has("report.rtf", "report")).toBe(true);
     expect(has("reports", "report")).toBe(false);
-    expect(has("ocu7k2 notes", "ocu7k2 notes")).toBe(true);
+    expect(has("axl7k2 notes", "axl7k2 notes")).toBe(true);
     expect(has("电池电量72%", "电量")).toBe(true);  // no word breaks in Chinese
     // Calculator's display carries left-to-right marks: "\u200e6,912", "\u200e7\u200e+\u200e7".
     const o = (els: Element[]): Observation => ({ app: "计算器", window: "计算器", elements: els });
@@ -378,7 +378,7 @@ describe("local check: wrong done is worse than one more planner call", () => {
     expect(plain.calls[1].history.at(-1)).toContain('your summary says "85"');
     const o: Observation = { app: "x", window: "电池", elements: [el("e2", "Text", "电池电量 72%")] };
     expect(unseenClaim("电量 72%，共 “电池” 一页", "打开电池页面", o, [])).toBeUndefined();
-    expect(unseenClaim("ocu7k2 已写入", "写 ocu7k2", o, [])).toBeUndefined();  // digits inside a word are no number
+    expect(unseenClaim("axl7k2 已写入", "写 axl7k2", o, [])).toBeUndefined();  // digits inside a word are no number
     expect(unseenClaim("37 × 12 = 444", "算 37 乘以 12", { ...o, elements: [el("e1", "Text", "444")] }, [])).toBeUndefined();
     expect(unseenClaim("出生于 1912 年", "他出生在哪一年", o, ['{"action":"find_text"} -> ok\n  answer: Born 23 June 1912'])).toBeUndefined();
   });
@@ -409,7 +409,7 @@ describe("desktop findings", () => {
 
 describe("tab after a screen change", () => {
   // TextEdit: cmd+f shows a find bar with one field; there is no replace field for tab to reach.
-  const editor = () => new Fake("文本编辑", "未命名", [el("e11", "TextArea", "ocu apple apple apple")], (a, f) => {
+  const editor = () => new Fake("文本编辑", "未命名", [el("e11", "TextArea", "axline apple apple apple")], (a, f) => {
     if (a.action === "key" && a.key === "cmd+f") f.els = [el("e20", "SearchField", "查找"), el("e21", "Button", "完成"), ...f.els];
   });
   test("ends the batch: where tab goes on an unseen bar is a guess", async () => {

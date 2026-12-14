@@ -1,19 +1,19 @@
-// OcuFixture: a small AppKit app for ocu's end-to-end tests (tests/e2e/run.ts). Every control reports what
+// AxlineFixture: a small AppKit app for axline's end-to-end tests (tests/e2e/run.ts). Every control reports what
 // happened to it: the event is shown in the "status: …" label and appended as one line to the file named by
-// OCU_FIXTURE_LOG. A test acts through the helper and then reads the log, so it checks what the app saw, not
+// AXLINE_FIXTURE_LOG. A test acts through the helper and then reads the log, so it checks what the app saw, not
 // only that the screen changed.
 //
 // The runner also controls the fixture through stdin, one JSON object per line, answered on stdout. These
 // commands reset the controls between tests, hand focus to another app, and record whether an action took
 // focus or moved the pointer. They never go through the UI, so the hook can't do the helper's work for it.
 //
-// Build: swiftc -o OcuFixture.app/Contents/MacOS/OcuFixture Fixture.swift (run.ts does this).
+// Build: swiftc -o AxlineFixture.app/Contents/MacOS/AxlineFixture Fixture.swift (run.ts does this).
 import AppKit
 import WebKit
 
 // MARK: - Events
 
-let logPath = ProcessInfo.processInfo.environment["OCU_FIXTURE_LOG"]
+let logPath = ProcessInfo.processInfo.environment["AXLINE_FIXTURE_LOG"]
 let logFile: FileHandle? = {
   guard let p = logPath else { return nil }
   if !FileManager.default.fileExists(atPath: p) { FileManager.default.createFile(atPath: p, contents: nil) }
@@ -71,7 +71,7 @@ let page = """
 <p><a href="#next" onclick="send('web link clicked'); return false;">Next page</a></p>
 <p><button onclick="send('web button pressed')">Web Button</button></p>
 <p><input aria-label="Web input" placeholder="Web input" oninput="send('web input = ' + this.value)"></p>
-<script>function send(m) { window.webkit.messageHandlers.ocu.postMessage(m) }</script>
+<script>function send(m) { window.webkit.messageHandlers.axline.postMessage(m) }</script>
 </body></html>
 """
 
@@ -341,7 +341,7 @@ func buildWindow() {
   let h = handler
   let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled, .closable, .miniaturizable],
                    backing: .buffered, defer: false)
-  w.title = "OcuFixture"
+  w.title = "AxlineFixture"
   w.isRestorable = false
   h.window = w
   let v = Flipped(frame: NSRect(x: 0, y: 0, width: 1000, height: 700))
@@ -469,7 +469,7 @@ func buildWindow() {
 
   let cfg = WKWebViewConfiguration()
   cfg.websiteDataStore = .nonPersistent()  // nothing written to the user's Library
-  cfg.userContentController.add(h, name: "ocu")
+  cfg.userContentController.add(h, name: "axline")
   h.web = WKWebView(frame: inner, configuration: cfg)
   h.web.navigationDelegate = h
 
@@ -505,7 +505,7 @@ func buildMenus() {
     i.target = target
     return i
   }
-  top("OcuFixture", [item("Quit OcuFixture", #selector(NSApplication.terminate(_:)), "q", target: nil)])
+  top("AxlineFixture", [item("Quit AxlineFixture", #selector(NSApplication.terminate(_:)), "q", target: nil)])
   top("Edit", [item("Undo", Selector(("undo:")), "z", target: nil), .separator(),
                item("Cut", #selector(NSText.cut(_:)), "x", target: nil), item("Copy", #selector(NSText.copy(_:)), "c", target: nil),
                item("Paste", #selector(NSText.paste(_:)), "v", target: nil), item("Select All", #selector(NSText.selectAll(_:)), "a", target: nil)])

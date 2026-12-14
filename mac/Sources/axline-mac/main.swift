@@ -1,4 +1,4 @@
-// ocu-mac: macOS driver for open-computer-use. Line-delimited JSON over stdio.
+// axline-mac: macOS driver for axline. Line-delimited JSON over stdio.
 // Requests: {"id":1,"cmd":"observe"} | {"id":2,"cmd":"act","action":"press","ref":"e3"} | ...
 // Also draws an overlay: a virtual cursor that flies along a curve to the target,
 // a click ripple, and a glow around the target window / element. Disable with OCU_OVERLAY=0.
@@ -453,7 +453,7 @@ func screenshot(maxSide: Int? = nil) -> [String: Any] {
   guard let w = match ?? mine.max(by: { area($0) < area($1) }),
         let wid = w[kCGWindowNumber as String] as? Int,
         let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { return ["error": "no window"] }
-  let path = NSTemporaryDirectory() + "ocu-shot-\(getpid()).png"
+  let path = NSTemporaryDirectory() + "axline-shot-\(getpid()).png"
   var res: [String: Any] = ["path": path, "x": b["X"] ?? 0, "y": b["Y"] ?? 0, "w": b["Width"] ?? 0, "h": b["Height"] ?? 0]
   // In process first: no screencapture process to spawn, and the scaling is done during capture.
   if #available(macOS 14.0, *), let img = captureWindow(CGWindowID(wid), size: CGSize(width: b["Width"] ?? 0, height: b["Height"] ?? 0), maxSide: maxSide),
@@ -1128,9 +1128,9 @@ final class Overlay {
 // Without permission macOS returns empty trees, not errors. Ask once, which adds the launching app
 // (terminal, DeepSeek Harness, ...) to System Settings > Accessibility, so the user only has to tick it.
 if !AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) {
-  FileHandle.standardError.write("ocu-mac: Accessibility permission missing for the app that launched ocu\n".data(using: .utf8)!)
+  FileHandle.standardError.write("axline-mac: Accessibility permission missing for the app that launched axline\n".data(using: .utf8)!)
 }
-let noPermission = "Accessibility permission is missing for the app that launched ocu (e.g. DeepSeek Harness or your terminal). Tick it in System Settings > Privacy & Security > Accessibility, then restart that app. Until then nothing can be read or pressed."
+let noPermission = "Accessibility permission is missing for the app that launched axline (e.g. DeepSeek Harness or your terminal). Tick it in System Settings > Privacy & Security > Accessibility, then restart that app. Until then nothing can be read or pressed."
 
 // A hung app would otherwise block each AX call for 6 s.
 AXUIElementSetMessagingTimeout(systemWide, 1.0)

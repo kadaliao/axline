@@ -82,7 +82,7 @@ export function proofOf(goal: string, done: { summary?: string; expect?: Expect 
   return all.filter((w) => !has(g, norm(w)) && has(s, norm(w)));
 }
 
-// Numbers and quoted strings a summary states. Numbers stand alone (the 7 in "ocu7k2" is not one).
+// Numbers and quoted strings a summary states. Numbers stand alone (the 7 in "axl7k2" is not one).
 const CLAIMS = /“([^”]+)”|"([^"]+)"|「([^」]+)」|‘([^’]+)’|(?<![A-Za-z0-9.,])\d+(?:[.,]\d+)*(?![A-Za-z0-9])/g;
 /**
  * The first name the goal quotes (“应用程序”, “实用工具”) that the summary and expect leave out. A goal in stages names

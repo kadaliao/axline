@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key>
-  <string>dev.ocu.fixture</string>
+  <string>dev.axline.fixture</string>
   <key>CFBundleName</key>
-  <string>OcuFixture</string>
+  <string>AxlineFixture</string>
   <key>CFBundleExecutable</key>
-  <string>OcuFixture</string>
+  <string>AxlineFixture</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

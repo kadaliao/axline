@@ -30,5 +30,5 @@ if (cmd === "run" && rest.length) {
     console.log(`(${Object.keys(db).length} entries in ${file})`);
   }
 } else {
-  console.log('usage: ocu run "<goal>" [--no-cache] | ocu observe [app] | ocu mcp | ocu doctor | ocu cache [clear] | ocu --version');
+  console.log('usage: axline run "<goal>" [--no-cache] | axline observe [app] | axline mcp | axline doctor | axline cache [clear] | axline --version');
 }

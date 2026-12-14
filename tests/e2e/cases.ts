@@ -22,7 +22,7 @@ const SECRET = "hunter2-Zq9";  // typed into the password field; must never come
 async function core(t: T) {
   const d = await t.core();
   const screen = await import("../../core/src/screen.ts");
-  return { d, screen, read: () => d.observe("dev.ocu.fixture", { quiet: true }) };
+  return { d, screen, read: () => d.observe("dev.axline.fixture", { quiet: true }) };
 }
 const listed = (o: Observation | undefined, role: string, label: string) => o?.elements?.find((e) => e.role === role && e.label === label);
 const startExport = async (t: T) => t.step({ action: "press", ref: (await t.find("Button", "Start Export")).ref });
@@ -33,7 +33,7 @@ export const cases: Case[] = [
   // Reading.
   { name: "observe: lists the status line and the window", run: async (t) => {
     const o = await t.observe();
-    t.check(o.app === "OcuFixture" && o.window === "OcuFixture", `observed ${o.app} / ${o.window}`);
+    t.check(o.app === "AxlineFixture" && o.window === "AxlineFixture", `observed ${o.app} / ${o.window}`);
     await t.find("Text", "status: ready");
   } },
   { name: "observe: states of disabled, checked and selected controls", run: async (t) => {
@@ -49,11 +49,11 @@ export const cases: Case[] = [
     await t.find("List", /^showing \d+ of 200 rows/);
   } },
   { name: "observe (not quiet): reads without taking focus", background: { plan: "06", why: "observe raises the window (bringForward)" }, run: async (t) => {
-    await t.act({ cmd: "observe", app: "dev.ocu.fixture" });
+    await t.act({ cmd: "observe", app: "dev.axline.fixture" });
     t.check(t.reply.elements?.length > 0, "nothing listed");
   } },
   { name: "observe: an app that isn't running is an error", run: async (t) => {
-    const r = await t.raw({ cmd: "observe", app: "dev.ocu.no-such-app", quiet: true });
+    const r = await t.raw({ cmd: "observe", app: "dev.axline.no-such-app", quiet: true });
     t.check(/not running/.test(r.error ?? ""), `expected "app not running", got ${JSON.stringify(r)}`);
   } },
 
@@ -298,7 +298,7 @@ export const cases: Case[] = [
 
   // Apps and screenshots.
   { name: "open_app: brings the fixture forward", run: async (t) => {
-    await t.act({ action: "open_app", name: "OcuFixture" });
+    await t.act({ action: "open_app", name: "AxlineFixture" });
     t.check(t.reply.ok, "open_app failed");
     await t.stopWatch();
     t.check(t.report.front_after === "fixture", `frontmost afterwards: ${t.report.front_after}`);
@@ -324,7 +324,7 @@ export const cases: Case[] = [
   } },
   { name: "wait: ref and state, a button that gets enabled", background: true, run: async (t) => {
     const { d, screen, read } = await core(t);
-    const before = await d.observe("dev.ocu.fixture", { quiet: true });
+    const before = await d.observe("dev.axline.fixture", { quiet: true });
     const c = listed(before, "Button", "Continue");
     t.check(c?.state?.includes("disabled"), `Continue isn't listed as disabled before the export: ${JSON.stringify(c)}`);
     await startExport(t);

@@ -6,7 +6,7 @@
 export type Task = { id: string; goal: string; setup?: string; hard?: boolean;
   verify: RegExp | ((summary: string) => boolean) | { sh: string }; cleanup?: string };
 
-const TOKEN = `ocu${Date.now().toString(36).slice(-5)}`;
+const TOKEN = `axl${Date.now().toString(36).slice(-5)}`;
 const osa = (s: string) => `osascript -e '${s.replace(/'/g, "'\\''")}'`;
 const re = (s: string) => new RegExp(s, "i");
 const closeUntitled = osa('tell application "TextEdit" to close (every document whose name starts with "未命名") saving no');

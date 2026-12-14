@@ -1,4 +1,4 @@
-// `ocu doctor`: check permissions and which model endpoints actually answer, then suggest a working setup.
+// `axline doctor`: check permissions and which model endpoints actually answer, then suggest a working setup.
 // Key values are never printed, only the variable names.
 import { existsSync } from "node:fs";
 import { BIN, MacDriver } from "./driver.ts";
@@ -31,7 +31,7 @@ export async function doctor() {
   const d = new MacDriver();
   try {
     if (!(await d.trusted())) {
-      bad("Accessibility: not granted. Add the app running ocu (your terminal, or DeepSeek Harness / Claude etc. when used over MCP) in System Settings > Privacy & Security > Accessibility, then restart that app");
+      bad("Accessibility: not granted. Add the app running axline (your terminal, or DeepSeek Harness / Claude etc. when used over MCP) in System Settings > Privacy & Security > Accessibility, then restart that app");
     } else {
       const obs = await d.observe();
       if (obs.error) bad(`Accessibility granted, but reading ${obs.app || "the front app"} failed: ${obs.error}`);
