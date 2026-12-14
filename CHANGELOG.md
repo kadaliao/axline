@@ -34,6 +34,23 @@ screen format or tool behavior; such changes are listed under **Changed**.
 - The version is kept only in `core/package.json`; the MCP server reads it from there.
   `scripts/release.sh` stops before building when its tag doesn't match.
 
+### Fixed
+
+- `press` no longer sends a click that can land in another window. When the
+  accessibility press can't be delivered, the click that replaces it now brings the app
+  forward, is sent only when the element's own window is at that point, says so in the
+  reply (`"via":"click"`) and puts the pointer back. When something covers the element,
+  `press` and `open` refuse with an error that says what covers it, and send nothing.
+  Before, the click went out wherever the element was, on top of whatever window was
+  there, and left the pointer at it.
+- A button that opens a modal dialog is pressed once. The accessibility press times out
+  while such a dialog is up, which `press` took for a failure, so it clicked the button
+  as well.
+- `press` on an item of a column browser outside Finder (`NSBrowser`) selects it through
+  accessibility, without a click.
+- `find_text` in a long table or list returns the row it found. It could return the first
+  30 rows of the table instead, without the hit.
+
 ## [0.7.1] - 2026-11-16
 
 A fix for `open`, a Homebrew formula, and the comparison with agent-desktop run again:

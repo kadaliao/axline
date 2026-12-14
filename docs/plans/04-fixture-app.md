@@ -111,11 +111,11 @@ Expected failures today:
 | password field listed as secure, no value | 07 | listed as `TextField` (its role is `AXTextField`, subrole `AXSecureTextField`), with one U+F79A per typed character as its value |
 | `type` without a ref into a focused password field refused | 07 | it types |
 | context menu item through `menu{ref, path}` | 10 | the ref is ignored; the menu bar is searched |
-| `press` on an `NSBrowser` folder | 03, 06 | the item is an `AXTextField` right in an `AXList` (no `AXGroup`), so `select()` isn't tried; `AXPress` is unsupported, and the fallback `clickAt` goes out without `focusTarget` and leaves the pointer there |
-| `press` on a button that runs a modal alert | 09 | `AXPress` returns only when the alert closes, so it times out after 1 s; the helper then clicks the button for real as well (a second delivery) and leaves the pointer there |
-| `find_text` for a row that isn't listed | none (bug) | the context climbs to the table and is cut at 30 texts: the reply for "Row 150" lists Rows 1 to 30 and not Row 150 |
+| `press` on an `NSBrowser` folder | 03, 06 | **Fixed** (branch `fix/helper-press-fallback`): selected through the list, in the background. Was: the item is an `AXTextField` right in an `AXList` (no `AXGroup`), so `select()` isn't tried; `AXPress` is unsupported, and the fallback `clickAt` goes out without `focusTarget` and leaves the pointer there |
+| `press` on a button that runs a modal alert | 09 | **Fixed** (same branch): a timeout counts as delivered, and nothing is posted. Was: `AXPress` returns only when the alert closes, so it times out after 1 s; the helper then clicks the button for real as well (a second delivery) and leaves the pointer there |
+| `find_text` for a row that isn't listed | none (bug) | **Fixed** (same branch): an ancestor whose texts don't include the hit is skipped. Was: the context climbs to the table and is cut at 30 texts: the reply for "Row 150" lists Rows 1 to 30 and not Row 150 |
 | `key left` on a selected outline group | none | a row selected through accessibility doesn't get keyboard focus, and disclosure triangles aren't listed |
-| "pointer put back" after a real click | none (bug) | listed only when it happens: the pointer is restored a fixed 30 ms after the click is posted, and in 3 of 21 such actions over three full runs the pointer stayed at the click (0 of 24 run alone) |
+| "pointer put back" after a real click | none (bug) | listed only when it happens: the pointer is restored a fixed 30 ms after the click is posted, and in 3 of 21 such actions over three full runs the pointer stayed at the click (0 of 24 run alone). Still open: 0 of 40 `click_at`s in a loop left it there, so no fixture test can show a fix yet |
 
 What today's helper does to focus and the pointer, for plan 06 step 1:
 
@@ -128,6 +128,10 @@ What today's helper does to focus and the pointer, for plan 06 step 1:
 - **Takes focus and moves the pointer, then puts it back:** `open` (double click),
   `scroll`, `click_at`, `press` in web content.
 - **Moves the pointer and leaves it there:** the `press` fallback click (see the table).
+  Fixed since: that click now raises the app, puts the pointer back, says `"via":"click"`,
+  and is refused, with nothing posted, when another window covers the element (test
+  "press: refused when another window covers the element", with a floating window the
+  fixture puts over a label through the hook's `cover` command).
 
 Changed or left out:
 

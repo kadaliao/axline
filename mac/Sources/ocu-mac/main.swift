@@ -99,8 +99,9 @@ struct Target {
   let role: String
   let info: String          // "Button 7", echoed back as the act's target
   let web: Bool             // inside a web area: pages ignore AXPress, so it gets a real click
-  let row: AXUIElement?     // what selects it: the table row it sits in (itself, or up to 3 levels up), or a
-                            // file item's group in Finder's column, icon and gallery views
+  let row: AXUIElement?     // what selects it: the table row it sits in (itself, or up to 3 levels up), a
+                            // file item's group in Finder's column, icon and gallery views, or the item itself
+                            // when it sits right in a list (NSBrowser)
 }
 // Refs are stable: an element keeps its number across observes for the helper's whole life, a new element
 // gets a fresh one, and a number is never handed to a different element. This only works for apps that keep
@@ -201,7 +202,12 @@ func collect(_ e: AXUIElement, _ w: Walk, node: Node? = nil, out: inout [[String
     if role == "AXRow" && !l.isEmpty { next.inRow = true }
     // Static text is only useful as context when it says something.
     if !(["AXStaticText", "AXCell"].contains(role) && l.isEmpty) {
+      // An item right inside a list, with no row or group around it, is selected by itself: NSBrowser (column
+      // view outside Finder) holds its items as AXList > AXTextField, the list's AXSelectedChildren settable.
+      // AXPress on such an item does nothing (the fixture's browser answered -25205), so without this it got a
+      // real click.
       let row = next.row.flatMap { next.depth - 1 - next.rowDepth <= 3 ? $0 : nil }
+        ?? (w.inList && ["AXTextField", "AXStaticText", "AXCell", "AXImage"].contains(role) ? e : nil)
       if let it = item(e, n, role: role, label: l, web: w.web, row: row) { out.append(it) }
     }
   }
@@ -369,6 +375,9 @@ func findText(_ query: String) -> [String: Any] {
       for a in ancestors.suffix(3).reversed() {
         var ctx: [String] = []
         texts(a, 0, &ctx)
+        // A big ancestor's texts are cut at 30 before the hit itself is reached (the fixture's table gave Rows
+        // 1 to 30 for "Row 150"): keep the closer context then.
+        if !ctx.contains(l) { break }
         var seen = Set<String>()
         joined = ctx.filter { seen.insert($0).inserted }.joined(separator: " | ")
         if joined.count >= l.count + 30 { break }
@@ -574,15 +583,86 @@ func clickAt(_ p: CGPoint, count: Int = 1) {
   }
 }
 
-/// A real click (or double click) at the middle of a frame; the user's cursor is put back afterwards.
-func realClick(_ f: CGRect, count: Int = 1) {
+/// The window-like element that holds `e`, `e` itself included: a window, or a sheet, popover, menu or drawer,
+/// which the window server shows as windows of their own above it. AXWindow alone won't do: a sheet's and a
+/// popover's controls answer it with the window underneath (seen on the fixture, macOS 26). Nil when there is none
+/// (the menu bar). One call per level.
+func ownWindow(_ e: AXUIElement) -> AXUIElement? {
+  var node = e
+  for _ in 0..<60 {
+    let v = attrs(node, [kAXRoleAttribute, kAXParentAttribute])
+    if ["AXWindow", "AXSheet", "AXPopover", "AXMenu", "AXDrawer"].contains(v[0] as? String ?? "") { return node }
+    guard let p = v[1], CFGetTypeID(p) == AXUIElementGetTypeID() else { return nil }
+    node = p as! AXUIElement
+  }
+  return nil
+}
+
+func sameWindow(_ a: AXUIElement?, _ b: AXUIElement?) -> Bool {
+  guard let a, let b else { return a == nil && b == nil }
+  if CFEqual(a, b) { return true }
+  let names = [kAXRoleAttribute, kAXPositionAttribute, kAXSizeAttribute]
+  let x = attrs(a, names), y = attrs(b, names)
+  return (x[0] as? String) == (y[0] as? String) && rect(x[1], x[2]) != nil && rect(x[1], x[2]) == rect(y[1], y[2])
+}
+
+/// Why a click at `p` would not reach `el`, or nil when it would: what is at that point must be in `el`'s own
+/// window (`ownWindow`). Asked of the system's hit test, which goes by what takes the click: it skips windows that
+/// let clicks through, such as the helper's overlay and other apps' full-screen overlays (one at layer 1000 covered
+/// the whole screen on the test Mac and the fixture was still found under it). About 1 ms once warm, 30-60 ms the
+/// first time (fixture). When it can't answer, the on-screen window list decides instead.
+func clickBlocked(_ el: AXUIElement, at p: CGPoint) -> String? {
+  var pid: pid_t = 0
+  AXUIElementGetPid(el, &pid)
+  let mine = ownWindow(el)
+  let at = "at its position (\(Int(p.x)),\(Int(p.y)))"
+  let app = { (q: pid_t) in NSRunningApplication(processIdentifier: q)?.localizedName ?? "another app" }
+  var hit: AXUIElement?
+  let err = AXUIElementCopyElementAtPosition(systemWide, Float(p.x), Float(p.y), &hit)
+  if err == .success, let hit {
+    var hp: pid_t = 0
+    AXUIElementGetPid(hit, &hp)
+    if hp != pid { return "a window of \(app(hp)) is \(at)" }
+    let theirs = ownWindow(hit)
+    if sameWindow(mine, theirs) { return nil }
+    let what = theirs.map { attr($0, kAXRoleAttribute) as? String ?? "" }.map {
+      ["AXSheet": "a sheet", "AXPopover": "a popover", "AXMenu": "an open menu", "AXDrawer": "a drawer"][$0] ?? "another window of the app" } ?? "something else"
+    return "\(what) is \(at)"
+  }
+  // No hit test (the app there doesn't answer it): the frontmost window at the point that takes part in normal
+  // window ordering (below the Dock's level: menus, the menu bar and overlays are above it) must be el's window.
+  guard let w = mine, let wf = frame(w) else { return "can't tell what is \(at) (accessibility error \(err.rawValue))" }
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+  for info in list {
+    let layer = info[kCGWindowLayer as String] as? Int ?? 0
+    guard layer >= 0, layer < Int(CGWindowLevelForKey(.dockWindow)), (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+          let owner = info[kCGWindowOwnerPID as String] as? pid_t, owner != getpid(),
+          let b = info[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
+    let r = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
+    guard r.contains(p) else { continue }
+    if owner != pid { return "a window of \(app(owner)) is \(at)" }
+    let close = abs(r.minX - wf.minX) < 2 && abs(r.minY - wf.minY) < 2 && abs(r.width - wf.width) < 2 && abs(r.height - wf.height) < 2
+    return close ? nil : "another window of the app is \(at)"
+  }
+  return "no window of the app is \(at)"
+}
+
+/// A real click (or double click) at the middle of `el`'s frame `f`; the user's cursor is put back afterwards.
+/// Sent only when the point shows `el`'s own window: else it would land in whatever is on top there (once, the
+/// window the user was typing in). Returns the refusal, for the caller's error, when it doesn't send.
+func realClick(_ el: AXUIElement, _ f: CGRect, count: Int = 1) -> String? {
   // A click that lands while the app is still coming forward gets lost, so give activation time.
   // focusTarget already waited until the app and window report focus (Safari takes clicks right then,
   // 5 of 5); the margin is for Electron apps, where this was first seen. Free when already in front.
   if focusTarget() { usleep(150_000) }
+  let p = CGPoint(x: f.midX, y: f.midY)
+  if let why = clickBlocked(el, at: p) {
+    return "not clicked: \(why), so the click would land there instead. Nothing was sent. Close or answer what covers it, or scroll the element into view, then observe and try again."
+  }
   let saved = CGEvent(source: nil)?.location
-  clickAt(CGPoint(x: f.midX, y: f.midY), count: count)
+  clickAt(p, count: count)
   if let saved { usleep(30_000); CGWarpMouseCursorPosition(saved) }
+  return nil
 }
 
 /// Select a row or file item through the container that holds the selection: AXSelectedRows on a row's table,
@@ -613,11 +693,13 @@ func select(_ item: AXUIElement, shownBy shown: AXUIElement, extend: Bool) -> In
 
 /// The element that takes AXOpen: the listed one, or one inside its row or group (in list view the name field
 /// in the row's first cell; in the sidebar the row's cell).
+func actionNames(_ e: AXUIElement) -> [String] {
+  var names: CFArray?
+  return AXUIElementCopyActionNames(e, &names) == .success ? (names as? [String]) ?? [] : []
+}
+
 func opener(_ el: AXUIElement, in row: AXUIElement?) -> AXUIElement? {
-  let opens = { (e: AXUIElement) -> Bool in
-    var names: CFArray?
-    return AXUIElementCopyActionNames(e, &names) == .success && ((names as? [String]) ?? []).contains("AXOpen")
-  }
+  let opens = { (e: AXUIElement) -> Bool in actionNames(e).contains("AXOpen") }
   if opens(el) { return el }
   func search(_ e: AXUIElement, _ depth: Int) -> AXUIElement? {
     for c in attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
@@ -695,14 +777,28 @@ func act(_ r: [String: Any]) -> [String: Any] {
     // for mouse events. So do plain text and a file's name or icon that could not be selected (Finder's column
     // view answered AXPress on a name with success and did nothing). Click those for real.
     let silent = ["AXStaticText", "AXTextField", "AXImage"].contains(t.role) && (t.role == "AXStaticText" || t.row != nil)
-    if t.web || silent, let f, f.width > 0 {
-      realClick(f)
-      res["via"] = "click"
-    } else if silent || AXUIElementPerformAction(el, kAXPressAction as CFString) != .success {
-      // Some elements (cells, rows, text) have no press action; fall back to a real click at their center.
-      guard let f else { return ["error": "press failed"] }
-      clickAt(CGPoint(x: f.midX, y: f.midY))
+    if !silent && !(t.web && (f?.width ?? 0) > 0) {
+      let err = AXUIElementPerformAction(el, kAXPressAction as CFString)
+      if err == .success { break }
+      // A click in its place is sent only when the press cannot have happened: otherwise it may be pressed twice.
+      // Timeout (-25204): the app got the press and hasn't answered within the 1 s messaging timeout, which is
+      // what a button whose action runs a modal alert does (the fixture's Show Alert: -25204 after 1.003 s, the
+      // alert up). So it was delivered; the next read shows what it did.
+      if err == .cannotComplete { break }
+      if err == .invalidUIElement { return ["error": "press failed: the element is gone. Observe again and use a fresh ref."] }
+      // -25206 says there is no such action (the fixture's label "Right-click me"). Other codes can't be taken at
+      // their word: Finder answers AXOpen with -25205 even when it opens the item (plan 03). They mean "not
+      // pressed" only when the element doesn't list AXPress at all (the fixture's NSBrowser items answer -25205
+      // and list only AXShowMenu and AXConfirm).
+      if err != .actionUnsupported && actionNames(el).contains(kAXPressAction) {
+        return ["error": "press failed (accessibility error \(err.rawValue)), but it may still have reached the app, so no click was sent in its place. Observe to see whether it worked before trying again."]
+      }
     }
+    // Web content, text, an item that couldn't be selected, or an element without a press action (cells, rows):
+    // a real click at its center.
+    guard let f, f.width > 0 else { return ["error": "press failed: it has no press action and no place on screen to click"] }
+    if let refused = realClick(el, f) { return ["error": refused] }
+    res["via"] = "click"
   case "open":
     // What a double click does to a file, folder or sidebar place. Select it first: Finder's AXOpen in list
     // view opened an item that wasn't selected in only 2 of 4 tries, a selected one every time; and cmd+down
@@ -717,7 +813,7 @@ func act(_ r: [String: Any]) -> [String: Any] {
     } else if let f = frame(el), f.width > 0 {  // read again: selecting can scroll a column view sideways
       // No AXOpen (a table that isn't a file list): double-click it. cmd+down, Finder's Open, means nothing
       // in most apps: on an Activity Monitor process row it did nothing, a double click opened its window.
-      realClick(f, count: 2)
+      if let refused = realClick(el, f, count: 2) { return ["error": refused] }
       res["via"] = "double-click"
     } else if selected {
       focusTarget()

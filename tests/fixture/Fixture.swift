@@ -94,6 +94,8 @@ final class Handler: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSTableV
   var popover: NSPopover!
   var popoverAnchor: NSButton!
   var contextMenu: NSMenu!
+  var contextLabel: NSTextField!
+  var cover: NSWindow?
   var markItem: NSMenuItem!
   var sheet: NSWindow?
   var sheetField: NSTextField?
@@ -276,6 +278,7 @@ final class Handler: NSObject, NSTextFieldDelegate, NSTextViewDelegate, NSTableV
     muted = true
     if alertUp { NSApp.abortModal() }
     closeSheet()
+    cover?.orderOut(nil); cover = nil
     if popover.isShown { popover.close() }
     NSApp.mainMenu?.cancelTracking()
     contextMenu.cancelTracking()
@@ -406,6 +409,7 @@ func buildWindow() {
   h.contextMenu = NSMenu(title: "Context")
   for t in ["Context One", "Context Two"] { h.contextMenu.addItem(withTitle: t, action: #selector(Handler.context(_:)), keyEquivalent: "").target = h }
   ctx.menu = h.contextMenu
+  h.contextLabel = ctx
   v.addSubview(ctx)
 
   // The slow step (startExport). Plain push buttons: AXPress reaches them, so no fallback click is ever sent.
@@ -592,6 +596,23 @@ final class Watch {
 }
 let watch = Watch()
 
+/// A window of the fixture's own over a control, for the test that a click the helper can't aim at its target is
+/// refused. Floating, like an inspector panel, so raising the main window (as the helper does before a click) leaves
+/// it on top. Logs the clicks it gets: none should come.
+final class CoverView: NSView {
+  override func draw(_ r: NSRect) { NSColor.systemOrange.setFill(); r.fill() }
+  override func mouseDown(with e: NSEvent) { emit("cover clicked") }
+}
+func coverUp(_ v: NSView) {
+  let r = v.window!.convertToScreen(v.convert(v.bounds, to: nil)).insetBy(dx: -10, dy: -6)
+  let w = NSWindow(contentRect: r, styleMask: [.borderless], backing: .buffered, defer: false)
+  w.level = .floating
+  w.isReleasedWhenClosed = false
+  w.contentView = CoverView(frame: NSRect(origin: .zero, size: r.size))
+  w.orderFrontRegardless()
+  handler.cover = w
+}
+
 /// Other apps' windows above the fixture's window, by owner name. The runner stops when there are any: a
 /// click the helper sends without bringing the fixture forward would land in them, in the user's apps.
 /// Windows from the Dock's level up (menu bar, overlays), invisible ones and the Dock's own (it puts one up
@@ -671,6 +692,11 @@ func command(_ req: [String: Any]) {
       h.web.evaluateJavaScript("document.querySelector('input').focus()")
     default: return reply(id, ["error": "no such field"])
     }
+    reply(id, ["ok": true])
+  case "cover":
+    // Only the label: the test needs a control whose press is a real click.
+    guard req["name"] as? String == "Right-click me" else { return reply(id, ["error": "no such control"]) }
+    coverUp(handler.contextLabel)
     reply(id, ["ok": true])
   case "watch":
     watch.begin(helperPid: (req["helper"] as? NSNumber)?.int64Value ?? -1)

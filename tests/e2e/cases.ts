@@ -92,6 +92,17 @@ export const cases: Case[] = [
     await t.act({ action: "click_at", x: f[0] + f[2] / 2, y: f[1] + f[3] / 2 });
     await t.expectLog("button Beta pressed");
   } },
+  // Text has no press action, so pressing it is a real click. With another window over it, the click would land in
+  // that window: it must be refused before anything is posted. The cover is the fixture's own floating window.
+  { name: "press: refused when another window covers the element", run: async (t) => {
+    const label = await t.find("Text", "Right-click me");
+    await t.hook({ cmd: "cover", name: "Right-click me" });
+    await t.act({ action: "press", ref: label.ref });
+    t.check(/^not clicked: another window of the app is at its position .*Nothing was sent/.test(t.reply.error ?? ""), "not refused, or the error doesn't say why");
+    await t.expectNoLog(/cover clicked/);
+    await t.stopWatch();
+    t.check(!Object.keys(t.report.posted ?? {}).length && !t.report.pointer_moved, `input was posted: ${JSON.stringify(t.report.posted)}`);
+  } },
   { name: "press: unknown ref is an error", run: async (t) => {
     await t.act({ action: "press", ref: "e99999" });
     t.check(t.reply.error === "unknown ref", "expected the error \"unknown ref\"");
@@ -173,7 +184,7 @@ export const cases: Case[] = [
     await t.expectLog(/^table scrolled to Row \d+$/);
     await t.find("Row", /^Row ([3-9]\d|1\d\d)$/);  // rows further down are listed now
   } },
-  { name: "find_text: a row that isn't listed", xfail: { why: "the hit's context is cut at 30 texts and can lose the hit itself" }, run: async (t) => {
+  { name: "find_text: a row that isn't listed", run: async (t) => {
     await t.act({ action: "find_text", query: "Row 150" });
     t.check(t.reply.note?.includes("Row 150"), "the reply doesn't contain Row 150");
   } },
@@ -190,9 +201,8 @@ export const cases: Case[] = [
     await t.act({ action: "key", key: "left" });
     await t.expectLog("outline collapsed Group 2");
   } },
-  // The fixture keeps its window above the other apps', so the fallback click lands in it; with the user's
-  // window on top, it would land in theirs.
-  { name: "press: browser folder shows its contents", tab: "Browser", xfail: { plan: "03, 06", why: "an NSBrowser item sits right in an AXList, not in an AXGroup, so select() isn't tried; AXPress is unsupported, and the fallback click goes out without raising the app and leaves the pointer there" }, run: async (t) => {
+  // An NSBrowser item sits right in an AXList (no AXGroup, unlike Finder's), and is selected through the list.
+  { name: "press: browser folder shows its contents", tab: "Browser", background: true, run: async (t) => {
     await t.act({ action: "press", ref: (await t.find("TextField", "Documents")).ref });
     await t.expectLog("browser selected /Documents");
     await t.find("TextField", "Report.txt");
@@ -242,14 +252,18 @@ export const cases: Case[] = [
     await t.act({ action: "press", ref: (await t.find("Button", "OK")).ref });
     await t.expectLog("sheet OK renamed");
   } },
-  // The button's action runs the alert's modal loop, so AXPress only returns when the alert is gone.
-  { name: "press: opens a modal alert, once", xfail: { plan: "09", why: "AXPress waits out the 1 s timeout while the alert is up; the helper takes that for a failure and clicks the button for real as well, leaving the pointer there" }, run: async (t) => {
+  // The button's action runs the alert's modal loop, so AXPress only returns when the alert is gone: it times out
+  // after 1 s (-25204), which must not be taken for a press that didn't arrive. No background check: runModal
+  // often activates the fixture by itself (in 3 of 4 runs here, and also after a bare AXPress from another
+  // process), so focus is the app's doing; what the helper must not do is post anything.
+  { name: "press: opens a modal alert, once", run: async (t) => {
     await t.act({ action: "press", ref: (await t.find("Button", "Show Alert")).ref });
     await t.expectLog("alert opened");
     const o = await t.observe();
     t.check(o.sheet === "Delete all rows?", `sheet: ${JSON.stringify(o.sheet)}`);
     await t.stopWatch();
-    t.check(!t.report.posted?.click, `the helper also clicked (${t.report.posted.click} clicks posted)`);
+    t.check(!Object.keys(t.report.posted ?? {}).length, `the helper also posted input: ${JSON.stringify(t.report.posted)}`);
+    t.check(t.reply.ok && !t.reply.via, "the reply doesn't say the press was delivered as a press");
   } },
   { name: "alert: press one of its buttons", run: async (t) => {
     await t.step({ action: "press", ref: (await t.find("Button", "Show Alert")).ref });
