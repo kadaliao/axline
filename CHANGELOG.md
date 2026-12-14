@@ -17,6 +17,11 @@ screen format or tool behavior; such changes are listed under **Changed**.
   yet, and gives up after `timeout` seconds (default 30, at most 120) with `met: false`.
   The built-in agent's planner can use it too; a wait is never proof that a goal is met.
   See [waiting for a condition](docs/concepts.md#waiting-for-a-condition).
+- End-to-end tests for the helper: `bun tests/e2e/run.ts` drives a fixture app with one
+  of each control and checks what the app saw after every action, plus whether the
+  action took focus or moved the pointer. What the helper can't do yet is marked as an
+  expected failure, with the plan that fixes it. See
+  [contributing](CONTRIBUTING.md#end-to-end-tests).
 
 ## [0.7.1] - 2026-11-16
 
