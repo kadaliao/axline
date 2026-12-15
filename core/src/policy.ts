@@ -57,7 +57,7 @@ Actions:
 {"action":"key","key":"return"} (keys: return tab escape space delete up down left right, combos like "cmd+n", "cmd+shift+left")
 {"action":"menu","path":["前往","下载"]} (click a menu-bar menu item by its titles; MenuBarItem elements list the top menus)
 {"action":"open_app","name":"Notes"} {"action":"open_url","url":"https://..."}
-{"action":"click_visual","target":"the blue Send button at the bottom right"} (screenshot + vision model; use only when the element is missing from the list)
+{"action":"click_visual","target":"the blue Send button at the bottom right"} (screenshot + vision model; use only when the element is missing from the list. It finds the target from your description: no position needed, so never ask read_visual where something is)
 {"action":"read_visual","question":"What does the chat window say?"} (screenshot + vision model, takes seconds; the answer appears in history)
 {"action":"find_text","query":"Born"} (search ALL text in the window, including what the list above cut off; results appear in history)
 {"action":"note","text":"page title is Example Domain"} (remember a fact you will need later, e.g. before switching apps)

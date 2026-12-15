@@ -11,6 +11,7 @@ if (notice) process.stderr.write(notice + "\n");
 if (cmd === "run" && rest.length) {
   const t0 = performance.now();
   const r = await runTask(rest.join(" "), { log: console.log, noCache });
+  if (!r.ok) console.log(`failed: ${r.summary}`);  // why it stopped; a finished run logged its summary
   const t = totals(r.steps);
   console.log(`${r.ok ? "done" : "failed"} in ${((performance.now() - t0) / 1000).toFixed(1)}s, ${r.turns} planner calls ` +
     `(observe ${t.obs} + model ${t.model} + wait ${t.wait} + actions ${t.act} ms)`);

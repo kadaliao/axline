@@ -532,6 +532,28 @@ describe("a planner stuck on an action that does nothing", () => {
     expect(r.turns).toBe(5);  // one real try, four skipped
     expect(p.calls[3].history.at(-1)).toContain("skipped again (2 times in a row)");
   });
+
+  test("a question it already has the answer to is not called an action without effect", async () => {
+    const f = new Fake("App", "w", [el("e5", "Text", "Born 1912")], (a) => (a.action === "find_text" ? { note: "Born 1912" } : {}));
+    const ask = () => [{ action: "find_text", query: "Born" } as Step];
+    const p = planner(ask, ask, ask, ask, ask);
+    const r = await runTask("x", { driver: f, decide: p.decide, noCache: true });
+    expect(f.log.filter((x) => x === "find_text").length).toBe(1);
+    for (const call of [2, 3]) {
+      expect(p.calls[call].history.at(-1)).toContain("you already have the answer");
+      expect(p.calls[call].history.at(-1)).not.toContain("no visible effect");
+    }
+    expect(r).toMatchObject({ ok: false, turns: 5 });
+    expect(r.summary).toContain("was already answered");
+  });
+
+  test("a question that failed has no answer to point to", async () => {
+    const f = new Fake("App", "w", [el("e5", "Text", "x")]);  // its screenshots fail
+    const ask = () => [{ action: "read_visual", question: "What is shown?" } as Step];
+    const p = planner(ask, ask, [{ action: "done", summary: "gave up" }]);
+    await runTask("x", { driver: f, decide: p.decide, noCache: true });
+    expect(p.calls[2].history.at(-1)).not.toContain("you already have the answer");
+  });
 });
 
 describe("action cache", () => {

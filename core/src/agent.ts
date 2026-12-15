@@ -258,7 +258,7 @@ export async function runTask(goal: string, opts: { maxSteps?: number; log?: (s:
   const history: string[] = [], keys: string[] = [];
   const say: Say = (line, key = line.split(" ")[0]) => { history.push(line); keys.push(key); };
   let turns = 0;                           // planner round trips
-  let lastAct = { key: "", screen: "" };  // last action and the screen it ran on
+  let lastAct = { key: "", screen: "", answered: false };  // last action, the screen it ran on, whether it got an answer (a read)
   let skips = 0;                           // turns in a row that only repeated an action known to do nothing
   const record: cache.CachedStep[] = [];   // successful steps, for the cache
   let cacheable = true;
@@ -396,15 +396,20 @@ export async function runTask(goal: string, opts: { maxSteps?: number; log?: (s:
           // A planner that keeps sending it anyway is told more bluntly, then stopped: ten more turns of the same
           // step cost time and money and end the same way.
           skips++;
-          say(skips === 1 ? `${key} -> skipped: it had no visible effect last time; choose a different action or approach`
+          // A read was answered and is meant to change nothing, so "no effect" would be wrong: deepseek-chat, told that
+          // about a read_visual, sent the same question four more times until the run was stopped (WeChat, 2026-12-15).
+          say(lastAct.answered ? `${key} -> skipped: you already have the answer to this, above, and nothing was done since. ` +
+              `Don't ask again: take the next step toward the goal, or reply done if it is achieved. To click something that is not in the element list use click_visual: it finds the target from your description and needs no position`
+            : skips === 1 ? `${key} -> skipped: it had no visible effect last time; choose a different action or approach`
             : `${key} -> skipped again (${skips} times in a row): it does nothing on this screen, so do not send it again. ` +
               `Read the element list and act on a listed element, use a menu action, or try another key`, same);
-          const s = push({ step, error: "skipped (no effect last time)" }, { wait_ms: wait });
-          log(`[${i}] ${tier} ${fmtTime(s)}ms ${key} -> skipped (no effect last time)`);
-          if (skips >= 4) return finish(false, `stuck: ${key} has no effect here and the planner kept repeating it`);
+          const why = lastAct.answered ? "skipped (already answered)" : "skipped (no effect last time)";
+          const s = push({ step, error: why }, { wait_ms: wait });
+          log(`[${i}] ${tier} ${fmtTime(s)}ms ${key} -> ${why}`);
+          if (skips >= 4) return finish(false, `stuck: ${key} ${lastAct.answered ? "was already answered" : "has no effect here"} and the planner kept repeating it`);
           break;
         }
-        if (k === 0) lastAct = { key: same, screen };
+        if (k === 0) lastAct = { key: same, screen, answered: false };
         if (step.action === "wait") {
           const w = await waitStep(driver, step, plan);
           const s = push({ step, ...(w.met ? {} : { error: w.error ?? "not met" }) }, { wait_ms: wait + lap() });
@@ -449,6 +454,7 @@ export async function runTask(goal: string, opts: { maxSteps?: number; log?: (s:
         const s = push({ step: shown, target: res.target, error: res.error, via: res.via }, { wait_ms: wait, act_ms: lap() });
         // The cache file would keep a password typed into a password field: such a run is not recorded.
         if (shown !== run) cacheable = false;
+        if (k === 0 && !res.error && (step.action === "read_visual" || step.action === "find_text")) lastAct.answered = true;
         if (!res.error) {
           // A ref step runs on `plan`, or on a later screen where its element was kept (same ref, role, label).
           const ref = (run as any).ref;
