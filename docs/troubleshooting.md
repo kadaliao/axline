@@ -153,7 +153,7 @@ frontmost app.
 | `did not change` | The action had no visible effect | Pick another element, use the menu or a shortcut. Don't repeat it |
 | `accessibility info is sparse here` | The app exposes little to accessibility (canvas, games, some Electron apps) | `screenshot` then `click_at`, or `click_visual` / `read_visual` |
 | `… was launched but is not running` | The app quit on start or is still loading | Retry `open_app` once, then report it |
-| `no app named …` | macOS couldn't find an app by that name | Use the name the app has in the Applications folder |
+| `no app named …` | No app has that name, in any language | Use the name the app has in the Applications folder |
 | `not clicked: … is at its position` | The element needs a real click, but another window, sheet, popover or menu covers it, or it is scrolled out of view. Nothing was sent | Close or answer what covers it, or scroll the element into view, then observe again |
 | `press failed (accessibility error …), but it may still have reached the app` | The app answered the press with an error that doesn't say whether it acted, so no click was sent in its place | Observe before trying again, so the press isn't done twice |
 | `refused: keyboard focus is in a password field` | `type` without a `ref` while a password field has focus. Nothing was typed | Pass the password field's ref, or press the field you meant first |

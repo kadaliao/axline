@@ -6,6 +6,17 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 ## [未发布]
 
+### 变更
+
+- `axline run` 失败时会打印停下的原因（`failed: stuck: …`），不再只有耗时。
+- 内置 agent 的规划模型会被告知 `click_visual` 自己会找到目标。以前它会先用 `read_visual` 反复问目标在哪个位置。
+
+### 修复
+
+- 截图（`screenshot`、`click_visual`、`read_visual`）里会有应用浮在窗口上面的面板和弹出菜单。微信的表情面板是一个独立窗口，以前不在图里，本该点表情的点击就落到了窗口的别处。
+- `open_app` 和 `observe` 能用系统语言以外的名字找到应用：英文系统上用 `微信` 也能打开 WeChat。
+- 屏幕没变化时，内置 agent 的规划模型重复提同一个问题（`read_visual`、`find_text`），会被告知答案已经有了。以前说的是这个操作“没有可见效果”，它就一直问到运行被停掉。
+
 ## [0.9.0] - 2026-12-15
 
 这一版保护密码框和几个系统快捷键，新增用一条命令接入 agent 的 `axline setup`，发布包增加 Intel 版。0.7.1 和 0.8.0 的 arm64 版 `axline` 要求 macOS 26，这一版恢复到 macOS 13。

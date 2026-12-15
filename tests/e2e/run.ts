@@ -25,6 +25,7 @@ const fixtureBin = join(appDir, "Contents/MacOS/AxlineFixture");
 const helperBin = setting("AXLINE_MAC_BIN") ?? join(root, "mac/.build/release/axline-mac");
 const logPath = join(runDir, "events.log");
 export const FIXTURE = "dev.axline.fixture";
+const FIXTURE_EO = "Ekzempla Aplikaĵo";  // also in cases.ts
 
 const args = process.argv.slice(2);
 const verbose = args.includes("--verbose");
@@ -309,8 +310,14 @@ async function main() {
   if (!setting("AXLINE_MAC_BIN")) sh("swift", ["build", "-c", "release"], join(root, "mac"));
   const src = join(root, "tests/fixture/Fixture.swift"), plist = join(root, "tests/fixture/Info.plist");
   process.stdout.write("fixture… ");
-  if (newer(fixtureBin, src, plist)) {
+  if (newer(fixtureBin, src, plist, import.meta.path)) {
     mkdirSync(join(appDir, "Contents/MacOS"), { recursive: true });
+    // A name in a language nobody runs the suite in (Esperanto), for the test that finds an app by it. English is there
+    // too, or macOS would take the only language there is and the fixture would go by that name.
+    for (const [lang, name] of [["en", "AxlineFixture"], ["eo", FIXTURE_EO]]) {
+      mkdirSync(join(appDir, `Contents/Resources/${lang}.lproj`), { recursive: true });
+      writeFileSync(join(appDir, `Contents/Resources/${lang}.lproj/InfoPlist.strings`), `"CFBundleName" = "${name}";\n`);
+    }
     copyFileSync(plist, join(appDir, "Contents/Info.plist"));
     sh("swiftc", ["-O", "-o", fixtureBin, src, "-framework", "AppKit", "-framework", "WebKit"], root);
   }

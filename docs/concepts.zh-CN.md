@@ -75,7 +75,7 @@ bundle id（`com.apple.calculator`）都可以。axline 会把这个应用的窗
 | `key` | `key`, `repeat?` | 一个按键或组合键：`return`、`tab`、`escape`、`space`、`delete`、方向键、`cmd+n`、`cmd+shift+g`……`repeat`（最多 50）表示重复按 |
 | `scroll` | `ref?`, `direction`, `amount?` | 把元素所在的列表或整个窗口向 `up` 或 `down` 滚动 `amount` 行（默认 10） |
 | `menu` | `path` | 按标题点击菜单栏里的菜单项，比如 `["文件", "新建文件夹"]`（英文系统用 `["File", "New Folder"]`） |
-| `open_app` | `name` | 打开或切换到一个应用，等它到了最前面才返回 |
+| `open_app` | `name` | 打开或切换到一个应用，等它到了最前面才返回。名字可以不是系统语言的（英文系统上用 `微信` 也能打开 WeChat） |
 | `open_url` | `url` | 用能处理这个 URL 的应用打开它：网页在默认浏览器里打开，`x-apple.systempreferences:` 链接在系统设置里打开 |
 | `find_text` | `text` | 搜索窗口里的全部文字，包括屏幕外的和列表里被截掉的。内置 agent 的规划模型里这个字段叫 `query` |
 | `click_at` | `x`, `y` | 点击一个全局屏幕坐标点。用在截图之后、元素没被列出来的时候 |

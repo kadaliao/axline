@@ -5,7 +5,8 @@
 // xfail: the helper can't do this today. It names the plan that should fix it, and the test stays as strict as
 // it will be then; a fix shows up as an unexpected pass. background: the action must also leave focus and the
 // pointer alone (plan 06); an object there marks that check as an expected failure.
-import { rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readFileSync, rmSync } from "node:fs";
 import type { T } from "./run.ts";
 import type { Observation } from "../../core/src/driver.ts";
 
@@ -37,6 +38,22 @@ async function core(t: T) {
 }
 const listed = (o: Observation | undefined, role: string, label: string) => o?.elements?.find((e) => e.role === role && e.label === label);
 const startExport = async (t: T) => t.step({ action: "press", ref: (await t.find("Button", "Start Export")).ref });
+
+/** The colors in a PNG file, which is deleted: [red, green, blue] at a pixel. Read as a BMP, which needs no decoder. */
+function pixels(png: string) {
+  const bmp = png.replace(/\.png$/, ".bmp");
+  const r = spawnSync("sips", ["-s", "format", "bmp", png, "--out", bmp], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`sips: ${r.stderr}`);
+  const b = readFileSync(bmp);
+  rmSync(png, { force: true }); rmSync(bmp, { force: true });
+  const start = b.readUInt32LE(10), w = b.readInt32LE(18), h = b.readInt32LE(22), size = b.readUInt16LE(28) / 8;
+  const row = Math.ceil((w * size) / 4) * 4;
+  return (x: number, y: number): number[] => {
+    if (x < 0 || y < 0 || x >= w || y >= Math.abs(h)) return [-1, -1, -1];
+    const i = start + (h > 0 ? h - 1 - y : y) * row + x * size;  // bottom row first unless the height is negative
+    return [b[i + 2], b[i + 1], b[i]];
+  };
+}
 
 const raises: Known = { plan: "06", why: "brings the app forward before acting (focusTarget)" };
 
@@ -345,6 +362,27 @@ export const cases: Case[] = [
     await t.stopWatch();
     t.check(t.report.front_after === "fixture", `frontmost afterwards: ${t.report.front_after}`);
   } },
+  { name: "open_app, observe: an app by its name in another language", run: async (t) => {
+    const o = await t.raw({ cmd: "observe", app: "Ekzempla Aplikaĵo", quiet: true });  // FIXTURE_EO in run.ts
+    t.check(o.app === "AxlineFixture", `observed ${JSON.stringify(o).slice(0, 200)}`);
+    await t.act({ action: "open_app", name: "ekzempla aplikaĵo" });
+    t.check(t.reply.ok, "open_app failed");
+    await t.stopWatch();
+    t.check(t.report.front_after === "fixture", `frontmost afterwards: ${t.report.front_after}`);
+  } },
+  { name: "open_app: a name no app has is an error", run: async (t) => {
+    const r = await t.raw({ cmd: "act", action: "open_app", name: "Axline No Such App" });
+    t.check(r.error === "no app named Axline No Such App", JSON.stringify(r));
+  } },
+  { name: "deny: an app named in another language is refused", run: async (t) => {
+    const h = t.helperWith({ AXLINE_DENY_APPS: "dev.axline.fixture" });
+    const o = await h.call({ cmd: "observe", app: "Ekzempla Aplikaĵo", quiet: true });
+    t.check(/^refused: /.test(o.error ?? "") && !o.elements, `observe: ${JSON.stringify(o).slice(0, 200)}`);
+    await t.act({ action: "open_app", name: "Ekzempla Aplikaĵo" }, h);
+    t.check(/^refused: /.test(t.reply.error ?? ""), "open_app not refused");
+    await t.stopWatch();
+    t.check(!t.report.took_focus, "open_app brought the denied app forward");
+  } },
   // Waiting for a condition (plan 11). "Start Export" shows "Exporting…", then 2 s later "Export done" and
   // enables Continue. The press is setup; the wait is what is watched, so `background` checks its reads.
   // "export finished" among the events since the wait began shows the wait really waited for it.
@@ -539,4 +577,20 @@ export const cases: Case[] = [
     t.check(!r.error, `screenshot failed: ${r.error}`);
     t.check(r.w >= 900 && r.px_w <= 800 && r.px_w > 0, `unexpected size ${JSON.stringify(r)}`);
   } },
+  // A floating panel is a window of its own (WeChat's emoji panel): it must be in the picture, and where the reply's
+  // frame says, as clicks are aimed by it.
+  ...(["Right-click me", "bottom edge"] as const).map((at): Case => ({ name: `screenshot: shows a panel floating over the window (${at})`, run: async (t) => {
+    await t.observe();
+    const cover = await t.hook({ cmd: "cover", name: at }), [x, y, w, h] = cover.frame;
+    t.check(cover.ok, "the fixture's panel never showed");
+    const r = await t.raw({ cmd: "screenshot", max: 800 });
+    t.check(!r.error, `screenshot failed: ${r.error}`);
+    const color = pixels(r.path);
+    const at_ = (px: number, py: number) => color(Math.floor(((px - r.x) / r.w) * r.px_w), Math.floor(((py - r.y) / r.h) * r.px_h));
+    const orange = ([red, green, blue]: number[]) => red > 200 && green > 100 && green < 190 && blue < 90;
+    for (const [dx, dy] of [[4, 4], [w - 4, 4], [w / 2, h / 2], [4, h - 4], [w - 4, h - 4]])
+      t.check(orange(at_(x + dx, y + dy)), `no panel at ${x + dx},${y + dy}: ${at_(x + dx, y + dy)} in ${JSON.stringify(r)}`);
+    t.check(!orange(at_(x - 6, y + 4)), "the panel is drawn too far left");
+    t.check(Math.max(r.px_w, r.px_h) <= 801, `larger than asked for: ${JSON.stringify(r)}`);
+  } })),
 ];

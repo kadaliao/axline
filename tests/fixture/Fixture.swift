@@ -606,13 +606,12 @@ let watch = Watch()
 
 /// A window of the fixture's own over a control, for the test that a click the helper can't aim at its target is
 /// refused. Floating, like an inspector panel, so raising the main window (as the helper does before a click) leaves
-/// it on top. Logs the clicks it gets: none should come.
+/// it on top. Logs the clicks it gets: none should come. Also the panel that screenshots must show over the window.
 final class CoverView: NSView {
   override func draw(_ r: NSRect) { NSColor.systemOrange.setFill(); r.fill() }
   override func mouseDown(with e: NSEvent) { emit("cover clicked") }
 }
-func coverUp(_ v: NSView) {
-  let r = v.window!.convertToScreen(v.convert(v.bounds, to: nil)).insetBy(dx: -10, dy: -6)
+func coverUp(_ r: NSRect) {
   let w = NSWindow(contentRect: r, styleMask: [.borderless], backing: .buffered, defer: false)
   w.level = .floating
   w.isReleasedWhenClosed = false
@@ -702,10 +701,23 @@ func command(_ req: [String: Any]) {
     }
     reply(id, ["ok": true])
   case "cover":
-    // Only the label: the test needs a control whose press is a real click.
-    guard req["name"] as? String == "Right-click me" else { return reply(id, ["error": "no such control"]) }
-    coverUp(handler.contextLabel)
-    reply(id, ["ok": true])
+    let v: NSView = handler.contextLabel, f = handler.window.frame
+    switch req["name"] as? String {
+    // Only this label: the test needs a control whose press is a real click.
+    case "Right-click me": coverUp(v.window!.convertToScreen(v.convert(v.bounds, to: nil)).insetBy(dx: -10, dy: -6))
+    // Half inside the window, half sticking out at the bottom.
+    case "bottom edge": coverUp(NSRect(x: f.midX - 100, y: f.minY - 40, width: 200, height: 80))
+    default: return reply(id, ["error": "no such control"])
+    }
+    let c = handler.cover!.frame, primary = NSScreen.screens.first?.frame.height ?? 0
+    // Only once the window server shows it (within a frame or two): a screenshot right after the reply missed it.
+    let number = CGWindowID(handler.cover!.windowNumber), t0 = Date()
+    let shown = { (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [])
+      .contains { ($0[kCGWindowNumber as String] as? Int).map(CGWindowID.init) == number } }
+    poll(1.0, shown) { ok in
+      reply(id, ["ok": ok, "after_ms": Int(Date().timeIntervalSince(t0) * 1000),
+                 "frame": [c.minX, primary - c.maxY, c.width, c.height]])  // top-left origin, as the helper's
+    }
   case "watch":
     watch.begin(helperPid: (req["helper"] as? NSNumber)?.int64Value ?? -1)
     reply(id, ["ok": true, "front": watch.frontBefore])

@@ -90,7 +90,8 @@ planner, which carries on from the screen as it is.
 ## Guards
 
 - The same action on an unchanged screen is not repeated. The planner is told it did
-  nothing and asked to try another way.
+  nothing and asked to try another way, or, for a question it already asked, that it has
+  the answer. After four skipped turns in a row the run stops.
 - A planner that alternates between the same two actions is stopped and told to record
   what it needs with `note` and move on.
 - A `done` whose summary covers only part of the goal, or claims something that is not
@@ -105,8 +106,9 @@ The planner also has two actions that are not on the [actions list](concepts.md#
 When an element is missing from the accessibility tree (canvas apps, games, some
 Electron apps), the planner can use two more actions:
 
-- `click_visual {target}`: screenshots the window, locates the described element with a
-  GUI grounding model, and clicks it. Your cursor is put back afterwards.
+- `click_visual {target}`: screenshots the window (with any panel or pop-up menu of the
+  app over it), locates the described element with a GUI grounding model, and clicks it.
+  Your cursor is put back afterwards.
 - `read_visual {question}`: asks a vision model about the window. The answer goes into
   the history for the next turn.
 

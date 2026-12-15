@@ -89,7 +89,7 @@ A ref (`e112`) names one element.
 | `key` | `key`, `repeat?` | A key or combination: `return`, `tab`, `escape`, `space`, `delete`, arrow keys, `cmd+n`, `cmd+shift+g`… `repeat` (up to 50) presses it again |
 | `scroll` | `ref?`, `direction`, `amount?` | Scrolls the element's list or the window `up` or `down`, by `amount` lines (default 10) |
 | `menu` | `path` | Clicks a menu bar item by its titles, for example `["File", "New Folder"]` |
-| `open_app` | `name` | Opens or switches to an app and returns once it is in front |
+| `open_app` | `name` | Opens or switches to an app and returns once it is in front. The name may be in another language than the system's (`微信` for WeChat) |
 | `open_url` | `url` | Opens a URL with the app that handles it: a web page in the default browser, an `x-apple.systempreferences:` link in System Settings |
 | `find_text` | `text` | Searches all of the window's text, including content that is off screen or cut from the list. The built-in agent's planner names this field `query` |
 | `click_at` | `x`, `y` | Clicks a global screen point. Meant for after a screenshot, when the element isn't listed |

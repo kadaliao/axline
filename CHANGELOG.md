@@ -9,6 +9,23 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+### Changed
+
+- A failed `axline run` prints why it stopped (`failed: stuck: …`), not only the time.
+- The built-in agent's planner is told that `click_visual` finds its target by itself.
+  It used to ask `read_visual` for the target's position first, several times over.
+
+### Fixed
+
+- Screenshots (`screenshot`, `click_visual`, `read_visual`) show the app's floating panels
+  and pop-up menus. WeChat's emoji panel, a window of its own, was missing from the picture,
+  so a click meant for an emoji landed on something else in the window.
+- `open_app` and `observe` find an app by its name in another language than the system's:
+  `微信` opens WeChat on an English system.
+- When the built-in agent's planner repeats a question (`read_visual`, `find_text`) on an
+  unchanged screen, it is told that it already has the answer, not that the question "had no
+  visible effect", which kept it asking until the run was stopped.
+
 ## [0.9.0] - 2026-12-15
 
 Password fields and a few system shortcuts are protected, `axline setup` connects an agent

@@ -89,6 +89,41 @@ func runningApp(_ name: String) -> NSRunningApplication? {
   let n = name.lowercased()
   let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
   return apps.first { appNames($0).contains(n) } ?? apps.first { appNames($0).contains { $0.contains(n) } }
+    ?? apps.first { $0.bundleURL.map { translatedNames($0).contains(n) } ?? false }
+}
+/// The names an app's bundle gives itself in any language, lowercased. macOS knows an app only by its name in the
+/// system's language: on an English system `open -a 微信` finds nothing and the running app is "WeChat", but people
+/// (and the models reading their goals) use either name. Read from disk, so callers ask only when the plain names
+/// found nothing; kept, as an unknown name may be asked for again while waiting.
+private var translations: [URL: Set<String>] = [:]
+func translatedNames(_ app: URL) -> Set<String> {
+  if let known = translations[app] { return known }
+  var out = Set<String>()
+  let add = { (d: [String: Any]?) in
+    for k in ["CFBundleDisplayName", "CFBundleName"] { if let s = d?[k] as? String, !s.isEmpty { out.insert(s.lowercased()) } }
+  }
+  let res = app.appendingPathComponent("Contents/Resources")
+  // Apple's own apps hold all languages in one file, the others one file per language.
+  for d in (NSDictionary(contentsOf: res.appendingPathComponent("InfoPlist.loctable")) as? [String: Any] ?? [:]).values { add(d as? [String: Any]) }
+  for l in (try? FileManager.default.contentsOfDirectory(at: res, includingPropertiesForKeys: nil)) ?? [] where l.pathExtension == "lproj" {
+    add(NSDictionary(contentsOf: l.appendingPathComponent("InfoPlist.strings")) as? [String: Any])
+  }
+  translations[app] = out
+  return out
+}
+let appFolders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
+                  NSHomeDirectory() + "/Applications"]
+/// The app whose name in some language is exactly `name`: a running one, wherever it is, else one in the usual folders.
+/// 0.3 s for 123 apps, so only after `open -a` failed.
+func appBundle(translated name: String) -> URL? {
+  let n = name.trimmingCharacters(in: .whitespaces).lowercased()
+  let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.compactMap(\.bundleURL)
+  if let hit = running.first(where: { translatedNames($0).contains(n) }) { return hit }
+  for dir in appFolders {
+    let apps = (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: dir), includingPropertiesForKeys: nil)) ?? []
+    if let hit = apps.first(where: { $0.pathExtension == "app" && translatedNames($0).contains(n) }) { return hit }
+  }
+  return nil
 }
 /// The names an app answers to, lowercased: localized name, bundle file name, bundle id.
 func appNames(_ a: NSRunningApplication) -> [String] {
@@ -128,11 +163,9 @@ func refusedName(_ name: String) -> String? {
   if deniedApps.isEmpty { return nil }
   if let a = runningApp(name), let why = refusedApp(a) { return why }
   let fm = FileManager.default
-  let dirs = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
-              NSHomeDirectory() + "/Applications"]
   let file = name.hasSuffix(".app") ? name : name + ".app"
   let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name)
-    ?? dirs.map { URL(fileURLWithPath: $0).appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
+    ?? appFolders.map { URL(fileURLWithPath: $0).appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
   return url.flatMap { refusedBundle($0, shown: name) }
 }
 func refusedBundle(_ url: URL, shown: String) -> String? {
@@ -539,43 +572,82 @@ func captureWindow(_ wid: CGWindowID, size: CGSize, maxSide: Int?) -> CGImage? {
   return done.wait(timeout: .now() + 3) == .success ? img : nil
 }
 
-/// Capture the observed app's front window. Returns file path, the window frame (global, top-left origin,
-/// in points) and the image size in pixels, so callers can map image coordinates back to the screen.
-/// `maxSide` shrinks the image (never enlarges it) so its longer side is at most that many pixels.
-func screenshot(maxSide: Int? = nil) -> [String: Any] {
-  guard let app = currentApp ?? frontmostApp() else { return ["error": "no app"] }
-  if let why = refusedApp(app) { return ["error": why] }
-  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-  let mine = list.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == app.processIdentifier && ($0[kCGWindowLayer as String] as? Int) == 0 }
-  let area = { (w: [String: Any]) -> CGFloat in let b = w[kCGWindowBounds as String] as? [String: CGFloat] ?? [:]; return (b["Width"] ?? 0) * (b["Height"] ?? 0) }
-  // Prefer the window we observed (matched by frame); otherwise the biggest one, not some tiny helper window.
-  let target = currentWindow.flatMap(frame)
-  let match = target.flatMap { t in mine.first { w in
-    let b = w[kCGWindowBounds as String] as? [String: CGFloat] ?? [:]
-    return abs((b["X"] ?? 0) - t.minX) < 2 && abs((b["Y"] ?? 0) - t.minY) < 2 && abs((b["Width"] ?? 0) - t.width) < 2 } }
-  guard let w = match ?? mine.max(by: { area($0) < area($1) }),
-        let wid = w[kCGWindowNumber as String] as? Int,
-        let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { return ["error": "no window"] }
-  let path = NSTemporaryDirectory() + "axline-shot-\(getpid()).png"
-  var res: [String: Any] = ["path": path, "x": b["X"] ?? 0, "y": b["Y"] ?? 0, "w": b["Width"] ?? 0, "h": b["Height"] ?? 0]
+/// One window's image, at most `maxSide` pixels on its longer side, and how it was taken.
+func windowImage(_ wid: CGWindowID, size: CGSize, maxSide: Int?) -> (img: CGImage, via: String)? {
   // In process first: no screencapture process to spawn, and the scaling is done during capture.
-  if #available(macOS 14.0, *), let img = captureWindow(CGWindowID(wid), size: CGSize(width: b["Width"] ?? 0, height: b["Height"] ?? 0), maxSide: maxSide),
-     writePNG(img, path) {
-    res["px_w"] = img.width; res["px_h"] = img.height; res["via"] = "sck"
-    return res
-  }
+  if #available(macOS 14.0, *), let img = captureWindow(wid, size: size, maxSide: maxSide) { return (img, "sck") }
+  let path = NSTemporaryDirectory() + "axline-window-\(getpid()).png"
+  defer { try? FileManager.default.removeItem(atPath: path) }
   let p = Process()
   p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
   p.arguments = ["-x", "-o", "-l", "\(wid)", path]
-  do { try p.run(); p.waitUntilExit() } catch { return ["error": "\(error)"] }
+  do { try p.run(); p.waitUntilExit() } catch { return nil }
+  // Decoded right away: the file is gone when this returns.
+  let now = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
   guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
-        var img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return ["error": "capture failed (Screen Recording permission?)"] }
+        let img = CGImageSourceCreateImageAtIndex(src, 0, now) else { return nil }
   if let m = maxSide, m > 0, max(img.width, img.height) > m,
      let small = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
-       kCGImageSourceThumbnailMaxPixelSize: m, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary),
-     writePNG(small, path) { img = small }
-  res["px_w"] = img.width; res["px_h"] = img.height; res["via"] = "screencapture"
-  return res
+       kCGImageSourceThumbnailMaxPixelSize: m, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary) { return (small, "screencapture") }
+  return (img, "screencapture")
+}
+
+/// Capture the observed app's front window, with the app's panels and menus that float over it. Returns the file
+/// path, the frame the image shows (global, top-left origin, in points) and the image size in pixels, so callers can
+/// map image coordinates back to the screen. `maxSide` shrinks the image (never enlarges it) so its longer side is at
+/// most that many pixels.
+func screenshot(maxSide: Int? = nil) -> [String: Any] {
+  guard let app = currentApp ?? frontmostApp() else { return ["error": "no app"] }
+  if let why = refusedApp(app) { return ["error": why] }
+  struct Win { let id: CGWindowID; let layer: Int; let f: CGRect; var area: CGFloat { f.width * f.height } }
+  // Front to back. Floating panels are above layer 0 and below the Dock's, pop-up menus have a layer of their own;
+  // the menu bar and status items lie between the two.
+  let dock = Int(CGWindowLevelForKey(.dockWindow)), popup = Int(CGWindowLevelForKey(.popUpMenuWindow))
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+  let mine = list.compactMap { i -> Win? in
+    guard (i[kCGWindowOwnerPID as String] as? pid_t) == app.processIdentifier, let id = i[kCGWindowNumber as String] as? Int,
+          let layer = i[kCGWindowLayer as String] as? Int, (0..<dock).contains(layer) || layer == popup,
+          layer == 0 || (i[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+          let b = i[kCGWindowBounds as String] as? [String: CGFloat] else { return nil }
+    return Win(id: CGWindowID(id), layer: layer, f: CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0))
+  }
+  // Prefer the window we observed (matched by frame); otherwise the biggest one, not some tiny helper window.
+  let observed = currentWindow.flatMap(frame).flatMap { t in mine.first {
+    abs($0.f.minX - t.minX) < 2 && abs($0.f.minY - t.minY) < 2 && abs($0.f.width - t.width) < 2 } }
+  let biggest = mine.filter { $0.layer == 0 }.max { $0.area < $1.area }
+  // An observed panel over a bigger window is shown with that window, so the caller sees what it belongs to.
+  let panelOf = observed.flatMap { o in o.layer > 0 ? biggest.flatMap { $0.area >= o.area && $0.f.intersects(o.f) ? $0 : nil } : nil }
+  guard let base = panelOf ?? observed ?? biggest ?? mine.max(by: { $0.area < $1.area }) else { return ["error": "no window"] }
+  // What floats over it: WeChat's emoji panel is a window of its own on layer 3. Captured without it, the picture
+  // showed the chat underneath, the vision model was asked for an emoji that wasn't there, and the click it led to
+  // landed on the user's avatar (2026-12-15).
+  let over = mine.prefix { $0.id != base.id }.filter { $0.layer > 0 && $0.f.intersects(base.f) }
+  // A panel may stick out: the image grows to hold it, but not for a window bigger than the base (an app's own
+  // see-through overlay across the screen would shrink everything else).
+  let area = over.filter { $0.area <= base.area }.reduce(base.f) { $0.union($1.f) }
+  let share = max(base.f.width, base.f.height) / max(area.width, area.height, 1)
+  guard let shot = windowImage(base.id, size: base.f.size, maxSide: maxSide.map { $0 > 0 ? max(1, Int((CGFloat($0) * share).rounded())) : $0 })
+  else { return ["error": "capture failed (Screen Recording permission?)"] }
+  var img = shot.img
+  if !over.isEmpty {
+    let k = CGFloat(img.width) / max(base.f.width, 1)  // pixels per point
+    guard let ctx = CGContext(data: nil, width: max(1, Int((area.width * k).rounded())), height: max(1, Int((area.height * k).rounded())),
+                              bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return ["error": "capture failed (no image buffer)"] }
+    let draw = { (i: CGImage, f: CGRect) in  // the context's origin is at the bottom left
+      ctx.draw(i, in: CGRect(x: (f.minX - area.minX) * k, y: (area.maxY - f.maxY) * k, width: f.width * k, height: f.height * k)) }
+    ctx.interpolationQuality = .high
+    draw(img, base.f)
+    // One that closed since the list was read has no image and is left out.
+    for w in over.reversed() {
+      if let i = windowImage(w.id, size: w.f.size, maxSide: max(1, Int((max(w.f.width, w.f.height) * k).rounded()))) { draw(i.img, w.f) }
+    }
+    guard let all = ctx.makeImage() else { return ["error": "capture failed (no image)"] }
+    img = all
+  }
+  let path = NSTemporaryDirectory() + "axline-shot-\(getpid()).png"
+  guard writePNG(img, path) else { return ["error": "could not write \(path)"] }
+  return ["path": path, "x": area.minX, "y": area.minY, "w": area.width, "h": area.height, "px_w": img.width, "px_h": img.height, "via": shot.via]
 }
 
 // MARK: - Input
@@ -1216,13 +1288,25 @@ func act(_ r: [String: Any]) -> [String: Any] {
     if let err = pressMenu(path) { return ["error": err] }
     res["target"] = "Menu " + path.joined(separator: " > ")
   case "open_app":
-    let name = r["name"] as? String ?? ""
+    var name = r["name"] as? String ?? ""
     if let why = refusedName(name) { return ["error": why] }
-    let p = Process()
-    p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-    p.arguments = ["-a", name]
-    do { try p.run(); p.waitUntilExit() } catch { return ["error": "\(error)"] }
-    if p.terminationStatus != 0 { return ["error": "no app named \(name)"] }
+    let open = { (what: String) throws -> Bool in
+      let p = Process()
+      p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+      p.arguments = ["-a", what]
+      p.standardError = FileHandle.nullDevice  // the reply says it
+      try p.run(); p.waitUntilExit()
+      return p.terminationStatus == 0
+    }
+    do {
+      if try !open(name) {
+        // Its name in another language than the system's, perhaps. Checked like the name was, before it launches.
+        guard let url = appBundle(translated: name) else { return ["error": "no app named \(name)"] }
+        if let why = refusedBundle(url, shown: name) { return ["error": why] }
+        guard try open(url.path) else { return ["error": "no app named \(name)"] }
+        name = url.deletingPathExtension().lastPathComponent
+      }
+    } catch { return ["error": "\(error)"] }
     // `open` succeeds even when the app dies on launch, so wait until it is really running (Electron apps
     // take a few seconds) and say so if it never shows up.
     var up: NSRunningApplication?

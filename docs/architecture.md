@@ -80,13 +80,15 @@ echoes it.
 | `{"id":5,"cmd":"check_shortcut","key":"ctrl+cmd+q"}` or `"path":["Apple","Lock Screen"]` | `{refused}`, `{ok}` or `{error}`: whether `key` or `menu` would refuse it. Sends and presses nothing |
 
 - `app` is optional and matches the localized name, bundle name or bundle id of a running
-  app. `quiet` is a repeat read while waiting for the screen to settle: it neither raises
+  app, else its name in any language its bundle has. `quiet` is a repeat read while waiting for the screen to settle: it neither raises
   the window nor redraws the glow.
 - `act` takes the fields of one [action](concepts.md#actions). `find_text` takes
   `query`. `via` says how an action was delivered (accessibility, keyboard, click).
 - `screenshot` scales while capturing (ScreenCaptureKit on macOS 14 and later, the
-  `screencapture` tool before that) and only shrinks. `x, y, w, h` is the window in
-  screen points; `px_w, px_h` is the image size.
+  `screencapture` tool before that) and only shrinks. The app's floating
+  panels and pop-up menus over the window are in the image, though each is a window of its
+  own. `x, y, w, h` is the part of the screen the image shows, in points: the window, and
+  more when a panel sticks out; `px_w, px_h` is the image size.
 - **Ref numbering.** The helper numbers refs from `e1`. `MacDriver` adds 100 on the way
   out and subtracts it on the way in, so callers see refs from `e101`. Planners that
   count lines instead of copying refs used to land one off; refs from `e101` can't pass

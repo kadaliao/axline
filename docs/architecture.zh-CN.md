@@ -74,9 +74,9 @@ flowchart LR
 | `{"id":4,"cmd":"screenshot","max":1280}` | `{path, x, y, w, h, px_w, px_h}` 或 `{error}` |
 | `{"id":5,"cmd":"check_shortcut","key":"ctrl+cmd+q"}` 或 `"path":["Apple","Lock Screen"]` | `{refused}`、`{ok}` 或 `{error}`：`key` 或 `menu` 会不会拒绝它。什么也不发送、不按 |
 
-- `app` 可选，匹配正在运行的应用的本地化名称、bundle 名称或 bundle id。`quiet` 表示等屏幕稳定时的重复读取：既不把窗口提到前面，也不重画光晕。
+- `app` 可选，匹配正在运行的应用的本地化名称、bundle 名称或 bundle id，都不匹配时再看 bundle 里其他语言的名字。`quiet` 表示等屏幕稳定时的重复读取：既不把窗口提到前面，也不重画光晕。
 - `act` 接受一个[操作](concepts.zh-CN.md#操作)的字段。`find_text` 用的字段是 `query`。`via` 说明这个操作是怎么送达的（辅助功能、键盘、点击）。
-- `screenshot` 在截图时就缩放（macOS 14 及以后用 ScreenCaptureKit，之前用 `screencapture` 工具），只缩小不放大。`x, y, w, h` 是窗口在屏幕上的位置和大小，单位是点；`px_w, px_h` 是图片尺寸。
+- `screenshot` 在截图时就缩放（macOS 14 及以后用 ScreenCaptureKit，之前用 `screencapture` 工具），只缩小不放大。浮在窗口上面的面板和弹出菜单各是一个独立窗口，也会画进图里。`x, y, w, h` 是图片对应的屏幕区域，单位是点：平时就是这个窗口，有面板伸到窗口外时会更大；`px_w, px_h` 是图片尺寸。
 - **ref 编号。** helper 从 `e1` 开始编号。`MacDriver` 往外传时加 100，往里传时减 100，所以调用方看到的 ref 从 `e101` 开始。有些规划模型会去数行号而不是照抄 ref，以前总是差一行；从 `e101` 开始的 ref 不会被当成行号。小于 `e101` 的 ref 传到 helper 时就是未知的。
 
 helper 还会：

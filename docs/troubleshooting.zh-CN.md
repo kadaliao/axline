@@ -96,7 +96,7 @@ MCP 工具名（`observe`、`act`……）和屏幕格式都没变。
 | `did not change` | 这个操作没有看得见的效果 | 换个元素，或者用菜单、快捷键。别重复同一个操作 |
 | `accessibility info is sparse here` | 这个应用给辅助功能的信息很少（画布、游戏、部分 Electron 应用） | 先 `screenshot` 再 `click_at`，或者用 `click_visual` / `read_visual` |
 | `… was launched but is not running` | 应用一启动就退出了，或者还在加载 | 再 `open_app` 一次，还不行就报告 |
-| `no app named …` | macOS 按这个名字找不到应用 | 用应用在「应用程序」文件夹里的名字 |
+| `no app named …` | 没有应用叫这个名字，各种语言的名字都找过了 | 用应用在「应用程序」文件夹里的名字 |
 | `not clicked: … is at its position` | 这个元素需要真实点击，但它被别的窗口、表单、弹出框或菜单挡住了，或者滚出了可见区域。什么也没发送 | 关掉或回应挡住它的东西，或者把元素滚动到可见处，再重新 observe |
 | `press failed (accessibility error …), but it may still have reached the app` | 应用对按下操作回了一个错误，但这个错误说明不了它有没有执行，所以没有改用点击 | 先 observe 再决定要不要重试，免得按两次 |
 | `refused: keyboard focus is in a password field` | 密码框有焦点时，发了不带 `ref` 的 `type`。什么也没输入 | 传密码框的 ref，或者先按一下你真正要输入的那个输入框 |
