@@ -9,6 +9,11 @@ screen format or tool behavior; such changes are listed under **Changed**.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-15
+
+Screenshots show what floats over a window, which the built-in agent needs in apps that tell
+accessibility little, such as WeChat.
+
 ### Changed
 
 - A failed `axline run` prints why it stopped (`failed: stuck: …`), not only the time.
@@ -382,7 +387,8 @@ planner calls each, against 20/22 at 9.8 s and 4 calls for 0.5.0. See
 First release: an accessibility-first computer-use agent for macOS, with a Swift helper,
 a TypeScript core, a CLI and an MCP server.
 
-[Unreleased]: https://github.com/kadaliao/axline/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/kadaliao/axline/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/kadaliao/axline/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/kadaliao/axline/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/kadaliao/axline/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/kadaliao/axline/compare/v0.7.1...v0.7.2

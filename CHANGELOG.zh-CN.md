@@ -6,6 +6,10 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 ## [未发布]
 
+## [0.9.1] - 2026-12-15
+
+截图里会有浮在窗口上面的面板。微信这类几乎不给辅助功能信息的应用，内置 agent 要靠它才能操作。
+
 ### 变更
 
 - `axline run` 失败时会打印停下的原因（`failed: stuck: …`），不再只有耗时。
@@ -259,7 +263,8 @@ axline（0.7.2 及以前叫 open-computer-use，命令是 `ocu`）的重要改�
 
 第一个版本：以辅助功能为主的 macOS computer-use agent，包含 Swift helper、TypeScript core、命令行和 MCP 服务。
 
-[未发布]: https://github.com/kadaliao/axline/compare/v0.9.0...HEAD
+[未发布]: https://github.com/kadaliao/axline/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/kadaliao/axline/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/kadaliao/axline/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/kadaliao/axline/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/kadaliao/axline/compare/v0.7.1...v0.7.2

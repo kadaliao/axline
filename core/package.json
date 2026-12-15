@@ -1,6 +1,6 @@
 {
   "name": "axline",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "type": "module",
   "bin": { "axline": "src/cli.ts" },
   "scripts": { "mcp": "bun src/mcp.ts", "typecheck": "tsc --noEmit" },
